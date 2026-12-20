@@ -72,6 +72,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
         else registerReceiver(updateReceiver, filter)
         handleIntent(intent)
+        autoPasteFromClipboard()
     }
     private var checkingUpdate = false
     private var updateDownloading = false
@@ -96,8 +97,15 @@ class MainActivity : Activity() {
                 else setStatus("Storage access is needed to find your Reels folder and save the video.", error = true)
             }
         }
+        autoPasteFromClipboard()
         updateHandler.removeCallbacks(updateTicker)
         updateHandler.post(updateTicker)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Android lets an app read the clipboard only while its window has focus.
+        if (hasFocus) autoPasteFromClipboard()
     }
 
     override fun onPause() {
@@ -225,6 +233,8 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            // Keeps the whole block in the middle of the screen, not at the top.
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(edge, edge, edge, edge)
             setBackgroundColor(Theme.background(dark))
         }
@@ -386,6 +396,25 @@ class MainActivity : Activity() {
             enableTransitionType(LayoutTransition.CHANGING)
             setDuration(280)
             setInterpolator(LayoutTransition.CHANGING, Smooth.emphasized)
+        }
+    }
+
+    /** Puts a supported link from the clipboard into the link box, unless the user typed something else. */
+    private fun autoPasteFromClipboard() {
+        if (!::input.isInitialized) return
+        val text = try {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        } catch (e: Exception) {
+            null
+        }
+        val link = MediaExtractor.findLink(text) ?: return
+        val current = input.text.toString().trim()
+        if (current == link) return
+        // Fill an empty box, or replace an old link. Keep text the user typed by hand.
+        if (current.isEmpty() || MediaExtractor.findLink(current) != null) {
+            input.setText(link)
+            input.setSelection(link.length)
         }
     }
 
