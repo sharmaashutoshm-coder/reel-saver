@@ -23,6 +23,7 @@ import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -346,6 +347,7 @@ class MainActivity : Activity() {
     }
 
     private fun startDownload() {
+        hideKeyboard()
         val link = ReelExtractor.findLink(input.text.toString())
         if (link == null) {
             setStatus("Enter a valid Instagram reel link.", error = true)
@@ -444,7 +446,8 @@ class MainActivity : Activity() {
                 Downloads.scan(this, saved)
                 ui.post {
                     setBusy(false)
-                    setStatus("Saved to ${destination.label} (${saved.length() / 1024} KB). Open your Gallery or Files app to watch it.")
+                    val where = saved.parentFile?.absolutePath ?: destination.label
+                    setStatus("Saved to $where (${saved.length() / 1024} KB). Open your Gallery or Files app to watch it.")
                 }
             } catch (e: Exception) {
                 ui.post {
@@ -460,12 +463,26 @@ class MainActivity : Activity() {
         downloadBtn.isEnabled = !busy
     }
 
+    /** Closes the on-screen keyboard and takes focus away from the link box. */
+    private fun hideKeyboard() {
+        try {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+            val target = currentFocus ?: input
+            imm.hideSoftInputFromWindow(target.windowToken, 0)
+        } catch (e: Exception) {
+            // The keyboard may already be closed.
+        }
+        input.clearFocus()
+        currentFocus?.clearFocus()
+    }
+
     private fun setStatus(msg: String, error: Boolean = false) {
         // Only animate when the message really changes, not on every progress tick ("Downloading… 41%").
         val changed = status.text.take(8) != msg.take(8)
         status.text = msg
         status.setTextColor(Color.parseColor(if (error) "#B91C1C" else "#374151"))
         if (changed) {
+            hideKeyboard()
             status.alpha = 0f
             status.translationY = resources.displayMetrics.density * 8
             status.animate().alpha(1f).translationY(0f).setDuration(240)

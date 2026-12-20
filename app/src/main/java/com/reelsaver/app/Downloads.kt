@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.MediaScannerConnection
 import android.os.Build
 import android.os.Environment
+import android.provider.MediaStore
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -38,8 +39,8 @@ object Downloads {
     )
 
     /**
-     * Searches the shared storage (main storage and any SD card) for an existing folder named "Reels".
-     * Returns the best match, or null when no such folder exists.
+     * Searches the phone for an existing folder named "Reels": first in the gallery index
+     * (MediaStore), then by walking the storage folders (main storage and any SD card).
      * A "Movies/Reels" folder created by an older version of this app is used only when nothing else exists.
      */
     fun findReelsFolder(context: Context): Destination? {
@@ -48,7 +49,26 @@ object Downloads {
 
         class Candidate(val folder: File, val label: String, val files: Int, val isFallback: Boolean)
 
-        val candidates = ArrayList<Candidate>()
+        val found = LinkedHashMap<String, Candidate>()
+
+        fun addCandidate(folder: File, root: File) {
+            if (found.containsKey(folder.absolutePath)) return
+            val rel = folder.absolutePath.removePrefix(root.absolutePath).trimStart('/')
+            val label = if (primary != null && root.absolutePath == primary.absolutePath) rel else "${root.name}/$rel"
+            val files = try {
+                folder.listFiles()?.count { it.isFile && !it.name.endsWith(".part") } ?: 0
+            } catch (e: Exception) {
+                0
+            }
+            found[folder.absolutePath] = Candidate(folder, label, files, folder.absolutePath == fallbackPath)
+        }
+
+        // 1. Ask the gallery index where folders named "Reels" are.
+        for ((folder, root) in mediaStoreReelsFolders(context, primary)) {
+            addCandidate(folder, root)
+        }
+
+        // 2. Walk the storage folders.
         val queue = ArrayDeque<Pair<File, File>>() // folder to scan, storage root it belongs to
         for (root in storageRoots(context)) queue.add(root to root)
 
@@ -62,16 +82,15 @@ object Downloads {
             for (child in children) {
                 if (!child.isDirectory) continue
                 val name = child.name
-                if (name.startsWith(".") || name.equals("Android", ignoreCase = true)) continue
+                if (name.startsWith(".")) continue
+                if (name.equals("Android", ignoreCase = true)) {
+                    // Android/data and Android/obb are not readable; Android/media may hold a Reels folder.
+                    val media = File(child, "media")
+                    if (media.isDirectory) queue.add(media to root)
+                    continue
+                }
                 if (name.equals(FOLDER_NAME, ignoreCase = true)) {
-                    val rel = child.absolutePath.removePrefix(root.absolutePath).trimStart('/')
-                    val label = if (root.absolutePath == primary?.absolutePath) rel else "${root.name}/$rel"
-                    val files = try {
-                        child.listFiles()?.count { it.isFile && !it.name.endsWith(".part") } ?: 0
-                    } catch (e: Exception) {
-                        0
-                    }
-                    candidates.add(Candidate(child, label, files, child.absolutePath == fallbackPath))
+                    addCandidate(child, root)
                 } else {
                     queue.add(child to root)
                 }
@@ -79,6 +98,7 @@ object Downloads {
         }
 
         // Prefer the user's own folder over the old fallback, then the folder that already holds the most files.
+        val candidates = found.values.toList()
         candidates.sortWith(
             compareBy<Candidate> { it.isFallback }
                 .thenByDescending { it.files }
@@ -87,12 +107,58 @@ object Downloads {
         return candidates.firstOrNull()?.let { Destination(it.folder, it.label) }
     }
 
+    /**
+     * Asks the gallery index for every folder named "Reels" that holds a file.
+     * This finds folders even when the folder walk cannot see them.
+     */
+    private fun mediaStoreReelsFolders(context: Context, primary: File?): List<Pair<File, File>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return emptyList()
+        val result = ArrayList<Pair<File, File>>()
+        val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        val projection = arrayOf(
+            MediaStore.MediaColumns.RELATIVE_PATH,
+            MediaStore.MediaColumns.VOLUME_NAME
+        )
+        try {
+            context.contentResolver.query(
+                collection,
+                projection,
+                "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                arrayOf("%$FOLDER_NAME/%"),
+                null
+            )?.use { cursor ->
+                val relCol = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                val volCol = cursor.getColumnIndex(MediaStore.MediaColumns.VOLUME_NAME)
+                if (relCol < 0) return@use
+                while (cursor.moveToNext()) {
+                    val rel = cursor.getString(relCol) ?: continue
+                    val volume = if (volCol >= 0) cursor.getString(volCol) else null
+                    val parts = rel.trim('/').split('/')
+                    if (parts.isEmpty() || !parts.last().equals(FOLDER_NAME, ignoreCase = true)) continue
+                    val root: File? = if (volume == null || volume == MediaStore.VOLUME_EXTERNAL_PRIMARY) {
+                        primary ?: Environment.getExternalStorageDirectory()
+                    } else {
+                        File("/storage", volume)
+                    }
+                    if (root == null) continue
+                    val folder = File(root, parts.joinToString("/"))
+                    if (folder.isDirectory) result.add(folder to root)
+                }
+            }
+        } catch (e: Exception) {
+            // The folder walk below still runs.
+        }
+        return result
+    }
+
     /** Main shared storage plus any SD card, as top-level folders. */
     private fun storageRoots(context: Context): List<File> {
         val roots = LinkedHashSet<File>()
         Environment.getExternalStorageDirectory()?.let { if (it.isDirectory) roots.add(it) }
-        for (dir in context.getExternalFilesDirs(null)) {
-            if (dir == null) continue
+        val dirs = ArrayList<File>()
+        dirs.addAll(context.getExternalFilesDirs(null).filterNotNull())
+        dirs.addAll(context.getExternalMediaDirs().filterNotNull())
+        for (dir in dirs) {
             val path = dir.absolutePath
             val cut = path.indexOf("/Android/")
             if (cut > 0) roots.add(File(path.substring(0, cut)))
