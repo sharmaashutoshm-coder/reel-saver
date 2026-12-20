@@ -193,8 +193,8 @@ class ReelWebActivity : Activity() {
     private fun finishWith(videoUrl: String) {
         if (done) return
         done = true
-        Downloads.enqueueVideo(this, videoUrl, "reel_$code.mp4")
-        setResult(RESULT_OK)
+        val id = Downloads.enqueueVideo(this, videoUrl, Downloads.fileNameFor(code))
+        setResult(RESULT_OK, android.content.Intent().putExtra("downloadId", id))
         finish()
     }
 

@@ -17,6 +17,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -302,8 +304,7 @@ class MainActivity : Activity() {
                 val videoUrl = ReelExtractor.resolveVideoUrl(link)
                 val code = ReelExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
                 runOnUiThread {
-                    enqueue(videoUrl, "reel_$code.mp4")
-                    setStatus("Downloading… you'll get a notification when it's saved to Movies/ReelSaver.")
+                    trackDownload(Downloads.enqueueVideo(this, videoUrl, Downloads.fileNameFor(code)))
                     setBusy(false)
                 }
             } catch (e: ReelExtractor.ExtractionException) {
@@ -329,16 +330,56 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_WEB) {
-            if (resultCode == RESULT_OK) {
-                setStatus("Downloading… you'll get a notification when it's saved to Movies/ReelSaver.")
+            val id = data?.getLongExtra("downloadId", -1L) ?: -1L
+            if (resultCode == RESULT_OK && id >= 0) {
+                trackDownload(id)
             } else {
                 setStatus("Cancelled.")
             }
         }
     }
 
-    private fun enqueue(videoUrl: String, fileName: String) {
-        Downloads.enqueueVideo(this, videoUrl, fileName)
+    /** Watches a download and shows its progress, success, or the reason it failed. */
+    private fun trackDownload(id: Long) {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val ui = Handler(Looper.getMainLooper())
+        var ticks = 0
+        val check = object : Runnable {
+            override fun run() {
+                var again = true
+                dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
+                    if (!c.moveToFirst()) {
+                        setStatus("The download was removed.", error = true)
+                        again = false
+                    } else {
+                        val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                        val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                        val got = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                        when (status) {
+                            DownloadManager.STATUS_SUCCESSFUL -> {
+                                setStatus("Saved to Movies/ReelSaver (${got / 1024} KB). Open your Gallery or Files app to watch it.")
+                                again = false
+                            }
+                            DownloadManager.STATUS_FAILED -> {
+                                setStatus("Download failed: ${Downloads.describeReason(reason)}.", error = true)
+                                again = false
+                            }
+                            DownloadManager.STATUS_PAUSED ->
+                                setStatus("Download paused: ${Downloads.describeReason(reason)}.")
+                            DownloadManager.STATUS_PENDING ->
+                                setStatus("Download queued…")
+                            else -> setStatus(
+                                if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB"
+                            )
+                        }
+                    }
+                }
+                ticks++
+                if (again && ticks < 300) ui.postDelayed(this, 1000)
+            }
+        }
+        ui.post(check)
     }
 
     private fun setBusy(busy: Boolean) {
