@@ -47,6 +47,7 @@ class MainActivity : Activity() {
 
     private companion object {
         const val REQUEST_WEB = 2
+        const val UPDATE_INTERVAL_MS = 30_000L
     }
 
     private lateinit var updateBar: LinearLayout
@@ -72,7 +73,17 @@ class MainActivity : Activity() {
         handleIntent(intent)
     }
 
-    private var lastUpdateCheck = 0L
+    private var checkingUpdate = false
+    private var updateDownloading = false
+    private val updateHandler = Handler(Looper.getMainLooper())
+
+    /** Checks for a newer build now and again every [UPDATE_INTERVAL_MS] while the app is on screen. */
+    private val updateTicker = object : Runnable {
+        override fun run() {
+            checkForUpdate()
+            updateHandler.postDelayed(this, UPDATE_INTERVAL_MS)
+        }
+    }
 
     override fun onResume() {
         super.onResume()
@@ -85,14 +96,17 @@ class MainActivity : Activity() {
                 else setStatus("Storage access is needed to find your Reels folder and save the video.", error = true)
             }
         }
-        val now = System.currentTimeMillis()
-        if (now - lastUpdateCheck > 30_000) {
-            lastUpdateCheck = now
-            checkForUpdate()
-        }
+        updateHandler.removeCallbacks(updateTicker)
+        updateHandler.post(updateTicker)
+    }
+
+    override fun onPause() {
+        updateHandler.removeCallbacks(updateTicker)
+        super.onPause()
     }
 
     override fun onDestroy() {
+        updateHandler.removeCallbacks(updateTicker)
         unregisterReceiver(updateReceiver)
         super.onDestroy()
     }
@@ -107,6 +121,8 @@ class MainActivity : Activity() {
 
     private fun checkForUpdate(manual: Boolean = false) {
         if (manual) setStatus("Checking for updates…")
+        if (checkingUpdate) return
+        checkingUpdate = true
         thread {
             var failure: String? = null
             val update = try {
@@ -116,11 +132,15 @@ class MainActivity : Activity() {
                 null
             }
             runOnUiThread {
+                checkingUpdate = false
+                if (isFinishing || isDestroyed) return@runOnUiThread
                 if (update != null) {
                     availableUpdate = update
                     updateText.text = "Update available (build ${update.build})"
-                    updateBtn.text = "Install"
-                    updateBtn.isEnabled = true
+                    if (!updateDownloading) {
+                        updateBtn.text = "Install"
+                        updateBtn.isEnabled = true
+                    }
                     updateBar.visibility = View.VISIBLE
                     if (manual) setStatus("Build ${update.build} is available. Tap Install at the top.")
                 } else if (manual) {
@@ -141,6 +161,7 @@ class MainActivity : Activity() {
             )
             return
         }
+        updateDownloading = true
         updateBtn.isEnabled = false
         updateBtn.text = "Downloading…"
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -155,6 +176,7 @@ class MainActivity : Activity() {
     private fun installDownloadedApk(id: Long) {
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val uri = dm.getUriForDownloadedFile(id)
+        updateDownloading = false
         if (uri == null) {
             updateBtn.isEnabled = true
             updateBtn.text = "Retry"
