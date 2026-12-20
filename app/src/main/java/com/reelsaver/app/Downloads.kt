@@ -10,7 +10,7 @@ object Downloads {
     /** A file name that won't collide with an earlier download of the same reel. */
     fun fileNameFor(code: String): String = "reel_${code}_${System.currentTimeMillis() / 1000}.mp4"
 
-    /** Queues a video download into Movies/ReelSaver and returns the download id. */
+    /** Queues a video download into Movies/Reels and returns the download id. */
     fun enqueueVideo(context: Context, videoUrl: String, fileName: String): Long {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request = DownloadManager.Request(Uri.parse(videoUrl))
@@ -19,7 +19,7 @@ object Downloads {
             .addRequestHeader("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36")
             .addRequestHeader("Referer", "https://www.instagram.com/")
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "ReelSaver/$fileName")
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "Reels/$fileName")
         return dm.enqueue(request)
     }
 

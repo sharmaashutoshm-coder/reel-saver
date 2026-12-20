@@ -30,7 +30,7 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * One screen, one job: turn an Instagram reel link into a video in Movies/ReelSaver.
+ * One screen, one job: turn an Instagram reel link into a video in Movies/Reels.
  * Works by pasting a link, or via Instagram's Share > Reel Saver.
  */
 class MainActivity : Activity() {
@@ -358,7 +358,7 @@ class MainActivity : Activity() {
                         val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                         when (status) {
                             DownloadManager.STATUS_SUCCESSFUL -> {
-                                setStatus("Saved to Movies/ReelSaver (${got / 1024} KB). Open your Gallery or Files app to watch it.")
+                                setStatus("Saved to Movies/Reels (${got / 1024} KB). Open your Gallery or Files app to watch it.")
                                 again = false
                             }
                             DownloadManager.STATUS_FAILED -> {

@@ -10,7 +10,7 @@ Single-purpose Android app: download a public Instagram reel.
 - Open the app, paste a reel link, tap Download, or
 - In Instagram: reel > Share > Reel Saver (it starts downloading automatically).
 
-Videos are saved to Movies/ReelSaver.
+Videos are saved to Movies/Reels.
 
 ## Notes
 - Instagram has no download API; the app reads the public embed page. Public reels only.
