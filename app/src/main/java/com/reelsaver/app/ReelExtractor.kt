@@ -22,13 +22,20 @@ object ReelExtractor {
         RegexOption.IGNORE_CASE
     )
 
-    private val VIDEO_URL_JSON = Regex(""""video_url"\s*:\s*"([^"]+)"""")
+    // Matches both  "video_url":"https:..."  and the escaped form  \"video_url\":\"https:...\"
+    private val VIDEO_URL_JSON = Regex(""""?\\*"video_url\\*"\s*:\s*\\*"(https?:.+?)\\*"""")
     private val OG_VIDEO = Regex(
         """<meta[^>]+property=["']og:video(?::secure_url)?["'][^>]+content=["']([^"']+)["']""",
         RegexOption.IGNORE_CASE
     )
+    private val OG_VIDEO_REVERSED = Regex(
+        """<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video(?::secure_url)?["']""",
+        RegexOption.IGNORE_CASE
+    )
 
     class ExtractionException(message: String) : Exception(message)
+
+    private class Page(val code: Int, val body: String)
 
     /** Pulls the first Instagram reel/post link out of arbitrary shared text. */
     fun findLink(text: String?): String? = text?.let { LINK_REGEX.find(it)?.value }
@@ -41,20 +48,35 @@ object ReelExtractor {
 
         val candidates = listOf(
             "https://www.instagram.com/reel/$code/embed/captioned/",
+            "https://www.instagram.com/p/$code/embed/captioned/",
+            "https://www.instagram.com/reel/$code/embed/",
             "https://www.instagram.com/reel/$code/"
         )
+        val notes = mutableListOf<String>()
         for (page in candidates) {
-            val html = try { fetch(page) } catch (e: Exception) { null } ?: continue
+            val result = try {
+                fetch(page)
+            } catch (e: Exception) {
+                notes += "${page.substringAfter("instagram.com")}: ${e.javaClass.simpleName}"
+                continue
+            }
+            val html = result.body
             val raw = VIDEO_URL_JSON.find(html)?.groupValues?.get(1)
                 ?: OG_VIDEO.find(html)?.groupValues?.get(1)
+                ?: OG_VIDEO_REVERSED.find(html)?.groupValues?.get(1)
             if (raw != null) return unescape(raw)
+
+            val loginWall = html.contains("accounts/login", ignoreCase = true) && html.length < 200_000
+            notes += "${page.substringAfter("instagram.com")}: HTTP ${result.code}, ${html.length / 1024} KB" +
+                if (loginWall) ", login page" else ""
         }
         throw ExtractionException(
-            "Couldn't find a video. The reel may be private, removed, or Instagram changed its page."
+            "Couldn't find a video. The reel may be private or removed, or Instagram is blocking the request.\n" +
+                "Details: " + notes.joinToString(" | ")
         )
     }
 
-    private fun fetch(url: String): String? {
+    private fun fetch(url: String): Page {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
@@ -62,16 +84,19 @@ object ReelExtractor {
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", USER_AGENT)
             setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+            setRequestProperty("Accept", "text/html,application/xhtml+xml")
         }
         return try {
-            if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().use { it.readText() } else null
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            Page(code, stream?.bufferedReader()?.use { it.readText() } ?: "")
         } finally {
             conn.disconnect()
         }
     }
 
     private fun unescape(s: String): String =
-        s.replace("\\u0026", "&")
-            .replace("\\/", "/")
+        s.replace(Regex("""\\+u0026"""), "&")
+            .replace(Regex("""\\+"""), "")
             .replace("&amp;", "&")
 }
