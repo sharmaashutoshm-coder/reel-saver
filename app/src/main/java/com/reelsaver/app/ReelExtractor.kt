@@ -33,7 +33,22 @@ object ReelExtractor {
         RegexOption.IGNORE_CASE
     )
 
+    // Logged-in pages list the progressive files in "video_versions":[{"url":"..."}]
+    private val VIDEO_VERSIONS = Regex(
+        """\\*"video_versions\\*"\s*:\s*\[\s*\{.*?\\*"url\\*"\s*:\s*\\*"(https?:.+?)\\*"""",
+        RegexOption.DOT_MATCHES_ALL
+    )
+
     class ExtractionException(message: String) : Exception(message)
+
+    /** Looks for a direct video URL anywhere in a page's HTML. Returns it unescaped, or null. */
+    fun findVideoUrl(html: String): String? {
+        val raw = VIDEO_VERSIONS.find(html)?.groupValues?.get(1)
+            ?: VIDEO_URL_JSON.find(html)?.groupValues?.get(1)
+            ?: OG_VIDEO.find(html)?.groupValues?.get(1)
+            ?: OG_VIDEO_REVERSED.find(html)?.groupValues?.get(1)
+        return raw?.let { unescape(it) }
+    }
 
     private class Page(val code: Int, val body: String)
 
@@ -61,10 +76,7 @@ object ReelExtractor {
                 continue
             }
             val html = result.body
-            val raw = VIDEO_URL_JSON.find(html)?.groupValues?.get(1)
-                ?: OG_VIDEO.find(html)?.groupValues?.get(1)
-                ?: OG_VIDEO_REVERSED.find(html)?.groupValues?.get(1)
-            if (raw != null) return unescape(raw)
+            findVideoUrl(html)?.let { return it }
 
             val loginWall = html.contains("accounts/login", ignoreCase = true) && html.length < 200_000
             notes += "${page.substringAfter("instagram.com")}: HTTP ${result.code}, ${html.length / 1024} KB" +

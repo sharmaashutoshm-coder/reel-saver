@@ -40,6 +40,10 @@ class MainActivity : Activity() {
 
     private var pendingLink: String? = null
 
+    private companion object {
+        const val REQUEST_WEB = 2
+    }
+
     private lateinit var updateBar: LinearLayout
     private lateinit var updateText: TextView
     private lateinit var updateBtn: Button
@@ -302,6 +306,16 @@ class MainActivity : Activity() {
                     setStatus("Downloading… you'll get a notification when it's saved to Movies/ReelSaver.")
                     setBusy(false)
                 }
+            } catch (e: ReelExtractor.ExtractionException) {
+                // Instagram wouldn't hand the video to a logged-out request: use the login view.
+                runOnUiThread {
+                    setBusy(false)
+                    setStatus("Instagram needs you to be logged in. Opening it…")
+                    startActivityForResult(
+                        Intent(this, ReelWebActivity::class.java).putExtra(ReelWebActivity.EXTRA_LINK, link),
+                        REQUEST_WEB
+                    )
+                }
             } catch (e: Exception) {
                 runOnUiThread {
                     setStatus(e.message ?: "Something went wrong.", error = true)
@@ -311,14 +325,20 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_WEB) {
+            if (resultCode == RESULT_OK) {
+                setStatus("Downloading… you'll get a notification when it's saved to Movies/ReelSaver.")
+            } else {
+                setStatus("Cancelled.")
+            }
+        }
+    }
+
     private fun enqueue(videoUrl: String, fileName: String) {
-        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val request = DownloadManager.Request(Uri.parse(videoUrl))
-            .setTitle(fileName)
-            .setMimeType("video/mp4")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "ReelSaver/$fileName")
-        dm.enqueue(request)
+        Downloads.enqueueVideo(this, videoUrl, fileName)
     }
 
     private fun setBusy(busy: Boolean) {
