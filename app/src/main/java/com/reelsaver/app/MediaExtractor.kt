@@ -165,39 +165,98 @@ object MediaExtractor {
     // ---- X (Twitter) ----
 
     private fun resolveX(tweetId: String): String {
-        val answer = get("https://cdn.syndication.twimg.com/tweet-result?id=$tweetId&lang=en&token=a")
-        if (answer.first == 404) {
-            throw ReelExtractor.ExtractionException("This X post was not found. It may be private or deleted.")
-        }
-        if (answer.first !in 200..299) {
-            throw ReelExtractor.ExtractionException("X answered HTTP ${answer.first}. Try again later.")
-        }
-        val root = try {
-            JSONObject(answer.second)
+        val notes = ArrayList<String>()
+
+        // 1. FxTwitter: a public API that reads X posts without login.
+        try {
+            val answer = get("https://api.fxtwitter.com/status/$tweetId")
+            if (answer.first == 200) {
+                val root = try {
+                    JSONObject(answer.second)
+                } catch (e: Exception) {
+                    null
+                }
+                if (root != null) {
+                    val code = root.optInt("code", 200)
+                    if (code == 404) {
+                        throw ReelExtractor.ExtractionException("This X post was not found. It may be private or deleted.")
+                    }
+                    val media = root.optJSONObject("tweet")?.optJSONObject("media")
+                    val options = ArrayList<Pair<String, Int>>() // url and bitrate
+                    val videos = media?.optJSONArray("videos")
+                    if (videos != null) {
+                        for (i in 0 until videos.length()) {
+                            val v = videos.optJSONObject(i) ?: continue
+                            var added = false
+                            val variants = v.optJSONArray("variants")
+                            if (variants != null) {
+                                for (j in 0 until variants.length()) {
+                                    val item = variants.optJSONObject(j) ?: continue
+                                    val url = item.optString("url")
+                                    if (url.isEmpty() || !item.optString("content_type").contains("video/mp4")) continue
+                                    options.add(url to item.optInt("bitrate", 0))
+                                    added = true
+                                }
+                            }
+                            if (!added) {
+                                val url = v.optString("url")
+                                if (url.contains(".mp4")) options.add(url to v.optInt("bitrate", 0))
+                            }
+                        }
+                    }
+                    val best = options.maxByOrNull { it.second }?.first
+                    if (best != null) return best
+                    val photos = media?.optJSONArray("photos")
+                    val hasPhotos = photos != null && photos.length() > 0
+                    throw ReelExtractor.ExtractionException(
+                        if (hasPhotos) "This X post has photos only, not a video."
+                        else "This X post has no video. Only posts with a video can be saved."
+                    )
+                }
+                notes += "FxTwitter: unexpected answer"
+            } else {
+                notes += "FxTwitter HTTP ${answer.first}"
+            }
+        } catch (e: ReelExtractor.ExtractionException) {
+            throw e
         } catch (e: Exception) {
-            throw ReelExtractor.ExtractionException("X gave an unexpected answer. Try again later.")
+            notes += "FxTwitter: ${e.message ?: e.javaClass.simpleName}"
         }
 
-        val options = ArrayList<Pair<String, Int>>() // url and bitrate
-        fun addVariants(info: JSONObject?) {
-            val variants = info?.optJSONArray("variants") ?: return
-            for (i in 0 until variants.length()) {
-                val v = variants.optJSONObject(i) ?: continue
-                val url = v.optString("url")
-                if (url.isEmpty() || !v.optString("content_type").contains("video/mp4")) continue
-                options.add(url to v.optInt("bitrate", 0))
+        // 2. Backup: vxTwitter, another public API that reads X posts.
+        try {
+            val answer = get("https://api.vxtwitter.com/status/$tweetId")
+            if (answer.first == 200) {
+                val root = JSONObject(answer.second)
+                val extended = root.optJSONArray("media_extended")
+                if (extended != null) {
+                    for (i in 0 until extended.length()) {
+                        val m = extended.optJSONObject(i) ?: continue
+                        val type = m.optString("type")
+                        val url = m.optString("url")
+                        if ((type == "video" || type == "gif") && url.contains(".mp4")) return url
+                    }
+                }
+                val urls = root.optJSONArray("mediaURLs")
+                if (urls != null) {
+                    for (i in 0 until urls.length()) {
+                        val url = urls.optString(i)
+                        if (url.contains(".mp4")) return url
+                    }
+                }
+                throw ReelExtractor.ExtractionException("This X post has no video. Only posts with a video can be saved.")
             }
+            notes += "vxTwitter HTTP ${answer.first}"
+        } catch (e: ReelExtractor.ExtractionException) {
+            throw e
+        } catch (e: Exception) {
+            notes += "vxTwitter: ${e.message ?: e.javaClass.simpleName}"
         }
-        addVariants(root.optJSONObject("video"))
-        root.optJSONArray("mediaDetails")?.let { arr ->
-            for (i in 0 until arr.length()) {
-                val item = arr.optJSONObject(i) ?: continue
-                addVariants(item.optJSONObject("video_info"))
-            }
-        }
-        val best = options.maxByOrNull { it.second }?.first
-            ?: throw ReelExtractor.ExtractionException("This X post has no video. Only posts with a video can be saved.")
-        return best
+
+        throw ReelExtractor.ExtractionException(
+            "Couldn't get this X video. It may be private or deleted. Both public X sources failed.\n" +
+                "Details: " + notes.joinToString(" | ")
+        )
     }
 
     private fun get(url: String): Pair<Int, String> {
