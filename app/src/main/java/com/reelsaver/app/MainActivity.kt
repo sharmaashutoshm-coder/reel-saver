@@ -216,19 +216,54 @@ class MainActivity : Activity() {
 
     private fun buildUi() {
         val dark = Theme.isDark(this)
+
+        // Same gap on all sides and between all blocks and buttons.
+        val gap = dp(12)
+        val edge = dp(20)
+        val buttonHeight = dp(48)
+        val radius = dp(10).toFloat()
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(40), dp(24), dp(24))
+            setPadding(edge, edge, edge, edge)
             setBackgroundColor(Theme.background(dark))
         }
 
         fun styleSecondary(button: Button) {
             button.isAllCaps = false
+            button.textSize = 14f
             button.setTextColor(Theme.textPrimary(dark))
             button.background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = radius
                 setColor(Theme.secondaryButton(dark))
             }
+        }
+
+        fun fullWidthRowMargin(top: Int = gap) = LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = top
+        }
+
+        fun row(childCount: Int, weights: List<Float>) = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            for (i in 0 until childCount) {
+                if (i > 0) {
+                    // The gap between buttons is the same as every other gap.
+                }
+            }
+        }
+
+        // We build rows by hand so each button has the same gap to its neighbour.
+        fun addRow(children: List<View>) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            children.forEachIndexed { index, child ->
+                val lp = LinearLayout.LayoutParams(0, buttonHeight, 1f)
+                if (index > 0) lp.leftMargin = gap
+                row.addView(child, lp)
+            }
+            root.addView(row, fullWidthRowMargin())
         }
 
         updateText = TextView(this).apply {
@@ -244,15 +279,15 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             visibility = View.GONE
-            setPadding(dp(14), dp(8), dp(8), dp(8))
+            setPadding(gap, dp(8), dp(8), dp(8))
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = radius
                 setColor(Theme.updateBarBackground(dark))
             }
             addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
-            addView(updateBtn, LinearLayout.LayoutParams(-2, dp(44)))
+            addView(updateBtn, LinearLayout.LayoutParams(-2, dp(44)).apply { leftMargin = gap })
         }
-        root.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
+        root.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
 
         root.addView(TextView(this).apply {
             text = "Reel Saver"
@@ -264,7 +299,7 @@ class MainActivity : Activity() {
             text = "Paste a public Instagram reel link, or share a reel to this app."
             textSize = 15f
             setTextColor(Theme.textSecondary(dark))
-            setPadding(0, dp(6), 0, dp(24))
+            setPadding(0, dp(6), 0, dp(16))
         })
 
         input = EditText(this).apply {
@@ -276,17 +311,13 @@ class MainActivity : Activity() {
             setHintTextColor(Theme.inputHint(dark))
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = radius
                 setColor(Theme.inputBackground(dark))
                 setStroke(dp(1), Theme.inputStroke(dark))
             }
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2))
 
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
-        }
         val pasteBtn = Button(this).apply {
             text = "Paste"
             styleSecondary(this)
@@ -294,23 +325,21 @@ class MainActivity : Activity() {
         }
         downloadBtn = Button(this).apply {
             text = "Download"
-            isAllCaps = false
+            styleSecondary(this)
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
+                cornerRadius = radius
                 setColor(Theme.downloadButton(dark))
             }
             setOnClickListener { startDownload() }
         }
-        row.addView(pasteBtn, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(8) })
-        row.addView(downloadBtn, LinearLayout.LayoutParams(0, dp(48), 2f))
-        root.addView(row, LinearLayout.LayoutParams(-1, -2))
+        addRow(listOf(pasteBtn, downloadBtn))
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
             visibility = View.GONE
         }
         root.addView(progress, LinearLayout.LayoutParams(-2, -2).apply {
-            topMargin = dp(20); gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = gap; gravity = Gravity.CENTER_HORIZONTAL
         })
 
         status = TextView(this).apply {
@@ -319,32 +348,44 @@ class MainActivity : Activity() {
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
 
+        val checkBtn = Button(this).apply {
+            text = "Check for updates"
+            styleSecondary(this)
+            setOnClickListener { checkForUpdate(manual = true) }
+        }
+        val themeBtn = Button(this).apply {
+            text = if (dark) "Light mode" else "Dark mode"
+            styleSecondary(this)
+            setOnClickListener { Theme.toggle(this@MainActivity) }
+        }
+        root.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(checkBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f))
+            addView(themeBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f).apply { leftMargin = gap })
+        }, fullWidthRowMargin(top = dp(16)))
+
+        root.addView(TextView(this).apply {
+            text = "Build ${currentVersionCode()}"
+            textSize = 12f
+            gravity = Gravity.CENTER_HORIZONTAL
+            setTextColor(Theme.textMuted(dark))
+            setPadding(0, gap, 0, 0)
+        }, LinearLayout.LayoutParams(-1, -2))
+
         root.addView(TextView(this).apply {
             text = "Only download reels you own or have permission to save. " +
                 "Private reels won't work."
             textSize = 12f
+            gravity = Gravity.CENTER_HORIZONTAL
             setTextColor(Theme.textMuted(dark))
-            setPadding(0, dp(32), 0, 0)
-        })
-
-        root.addView(TextView(this).apply {
-            text = "Build ${currentVersionCode()} · Check for updates"
-            textSize = 13f
-            setTextColor(Theme.link(dark))
-            setPadding(0, dp(16), 0, dp(4))
-            setOnClickListener { checkForUpdate(manual = true) }
-        })
-
-        root.addView(TextView(this).apply {
-            text = if (dark) "Switch to light mode" else "Switch to dark mode"
-            textSize = 13f
-            setTextColor(Theme.link(dark))
-            setPadding(0, dp(4), 0, dp(8))
-            setOnClickListener { Theme.toggle(this@MainActivity) }
-        })
+            setPadding(0, gap, 0, 0)
+        }, LinearLayout.LayoutParams(-1, -2))
 
         Smooth.pressable(pasteBtn)
         Smooth.pressable(downloadBtn)
+        Smooth.pressable(checkBtn)
+        Smooth.pressable(themeBtn)
         Smooth.pressable(updateBtn)
 
         setContentView(root)
