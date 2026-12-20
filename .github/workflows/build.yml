@@ -20,8 +20,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
+      - name: Prepare signing key
+        env:
+          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/reelsaver.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/reelsaver.jks" >> "$GITHUB_ENV"
+          else
+            echo "No KEYSTORE_BASE64 secret; using the default debug key (updates won't install over older builds)."
+          fi
       - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle assembleDebug --no-daemon -PversionCode=${{ github.run_number }}
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk ReelSaver.apk
       - name: Publish release

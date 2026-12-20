@@ -3,9 +3,12 @@ package com.reelsaver.app
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -37,10 +40,92 @@ class MainActivity : Activity() {
 
     private var pendingLink: String? = null
 
+    private lateinit var updateBar: LinearLayout
+    private lateinit var updateText: TextView
+    private lateinit var updateBtn: Button
+    private var updateDownloadId = -1L
+    private var availableUpdate: Updater.Update? = null
+
+    private val updateReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != -1L && id == updateDownloadId) installDownloadedApk(id)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
+        else registerReceiver(updateReceiver, filter)
+        checkForUpdate()
         handleIntent(intent)
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(updateReceiver)
+        super.onDestroy()
+    }
+
+    // ---- In-app updates (from GitHub releases) ----
+
+    private fun currentVersionCode(): Int {
+        val pi = packageManager.getPackageInfo(packageName, 0)
+        return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt()
+        else @Suppress("DEPRECATION") pi.versionCode
+    }
+
+    private fun checkForUpdate() {
+        thread {
+            val update = try { Updater.check(currentVersionCode()) } catch (e: Exception) { null }
+            if (update != null) runOnUiThread {
+                availableUpdate = update
+                updateText.text = "Update available (build ${update.build})"
+                updateBtn.text = "Install"
+                updateBtn.isEnabled = true
+                updateBar.visibility = View.VISIBLE
+            }
+        }
+    }
+
+    private fun startUpdate() {
+        val update = availableUpdate ?: return
+        // Android needs a one-time permission for this app to install APKs.
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            setStatus("Allow Reel Saver to install updates, then tap Install again.")
+            startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+            )
+            return
+        }
+        updateBtn.isEnabled = false
+        updateBtn.text = "Downloading…"
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val request = DownloadManager.Request(Uri.parse(update.apkUrl))
+            .setTitle("Reel Saver update")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+            .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ReelSaver-update.apk")
+        updateDownloadId = dm.enqueue(request)
+    }
+
+    private fun installDownloadedApk(id: Long) {
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val uri = dm.getUriForDownloadedFile(id)
+        if (uri == null) {
+            updateBtn.isEnabled = true
+            updateBtn.text = "Retry"
+            setStatus("Update download failed.", error = true)
+            return
+        }
+        startActivity(
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        updateBtn.isEnabled = true
+        updateBtn.text = "Install"
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -67,9 +152,32 @@ class MainActivity : Activity() {
     private fun buildUi() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(48), dp(24), dp(24))
+            setPadding(dp(24), dp(40), dp(24), dp(24))
             setBackgroundColor(Color.WHITE)
         }
+
+        updateText = TextView(this).apply {
+            textSize = 14f
+            setTextColor(Color.parseColor("#1E3A8A"))
+        }
+        updateBtn = Button(this).apply {
+            text = "Install"
+            isAllCaps = false
+            setOnClickListener { startUpdate() }
+        }
+        updateBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setPadding(dp(14), dp(8), dp(8), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Color.parseColor("#DBEAFE"))
+            }
+            addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(updateBtn, LinearLayout.LayoutParams(-2, dp(44)))
+        }
+        root.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(20) })
 
         root.addView(TextView(this).apply {
             text = "Reel Saver"

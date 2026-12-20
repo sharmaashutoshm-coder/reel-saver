@@ -11,8 +11,23 @@ android {
         applicationId = "com.reelsaver.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes -PversionCode=<run number> so every release is newer than the last.
+        val code = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+        versionCode = code
+        versionName = "build-$code"
+    }
+
+    // CI supplies a fixed keystore so updates are signed with the same key every time.
+    // Without one (local builds) the normal debug key is used.
+    val ksPath = System.getenv("KEYSTORE_FILE")
+    if (ksPath != null) {
+        signingConfigs.create("ci") {
+            storeFile = file(ksPath)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "reelsaver"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+        buildTypes.getByName("debug").signingConfig = signingConfigs.getByName("ci")
     }
 
     buildTypes {
