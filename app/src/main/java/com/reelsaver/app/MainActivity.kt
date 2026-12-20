@@ -66,8 +66,8 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Smooth.requestHighRefreshRate(this)
-        Theme.applyBars(this, Theme.isDark(this))
         buildUi()
+        Theme.applyBars(this, Theme.isDark(this))
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
         else registerReceiver(updateReceiver, filter)

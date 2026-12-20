@@ -52,7 +52,6 @@ class ReelWebActivity : Activity() {
         super.onCreate(savedInstanceState)
         Smooth.requestHighRefreshRate(this)
         val dark = Theme.isDark(this)
-        Theme.applyBars(this, dark)
         val link = intent.getStringExtra(EXTRA_LINK)
         val shortCode = link?.let { ReelExtractor.shortCode(it) }
         if (shortCode == null) {
@@ -123,6 +122,7 @@ class ReelWebActivity : Activity() {
             addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         }
         setContentView(root)
+        Theme.applyBars(this, dark)
 
         web.loadUrl(target)
         handler.postDelayed(poll, 2000)

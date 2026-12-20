@@ -45,25 +45,29 @@ object Theme {
     fun secondaryButton(dark: Boolean) = Color.parseColor(if (dark) "#374151" else "#E5E7EB")
     fun webBarBackground(dark: Boolean) = Color.parseColor(if (dark) "#1F2937" else "#F3F4F6")
 
-    /** Paints the status bar and the navigation bar to match the mode. */
+    /** Paints the status bar and the navigation bar to match the mode. Call this after setContentView. */
     fun applyBars(activity: Activity, dark: Boolean) {
-        val window = activity.window
-        @Suppress("DEPRECATION")
-        window.statusBarColor = background(dark)
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = background(dark)
-        if (Build.VERSION.SDK_INT >= 30) {
-            val controller = window.insetsController ?: return
-            val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-            controller.setSystemBarsAppearance(if (dark) 0 else mask, mask)
-        } else {
+        try {
+            val window = activity.window
             @Suppress("DEPRECATION")
-            var flags = window.decorView.systemUiVisibility
-            flags = if (dark) flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-                    else flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+            window.statusBarColor = background(dark)
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = flags
+            window.navigationBarColor = background(dark)
+            if (Build.VERSION.SDK_INT >= 30) {
+                val controller = window.insetsController ?: return
+                val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                controller.setSystemBarsAppearance(if (dark) 0 else mask, mask)
+            } else {
+                @Suppress("DEPRECATION")
+                var flags = window.decorView.systemUiVisibility
+                flags = if (dark) flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                        else flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                @Suppress("DEPRECATION")
+                window.decorView.systemUiVisibility = flags
+            }
+        } catch (e: Exception) {
+            // Bar colors are cosmetic. Never let them close the app.
         }
     }
 }
