@@ -32,9 +32,9 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * One screen, one job: turn an Instagram reel link into a video in the phone's "Reels" folder
- * (searched for on the phone, or Movies/Reels when no such folder exists).
- * Works by pasting a link, or via Instagram's Share > Reel Saver.
+ * One screen, one job: turn an Instagram, YouTube or X video link into a video in the phone's
+ * "Reels" folder (searched for on the phone, or Movies/Reels when no such folder exists).
+ * Works by pasting a link, or via the phone's Share menu.
  */
 class MainActivity : Activity() {
 
@@ -202,12 +202,12 @@ class MainActivity : Activity() {
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND) {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
-            val link = ReelExtractor.findLink(shared)
+            val link = MediaExtractor.findLink(shared)
             if (link != null) {
                 input.setText(link)
                 startDownload()
             } else {
-                setStatus("No Instagram link found in what you shared.", error = true)
+                setStatus("No Instagram, YouTube or X video link found in what you shared.", error = true)
             }
         }
     }
@@ -243,16 +243,7 @@ class MainActivity : Activity() {
             topMargin = top
         }
 
-        fun row(childCount: Int, weights: List<Float>) = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            for (i in 0 until childCount) {
-                if (i > 0) {
-                    // The gap between buttons is the same as every other gap.
-                }
-            }
-        }
-
-        // We build rows by hand so each button has the same gap to its neighbour.
+        // Each button in a row has the same height and the same gap to its neighbour.
         fun addRow(children: List<View>) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -296,14 +287,14 @@ class MainActivity : Activity() {
             setTextColor(Theme.textPrimary(dark))
         })
         root.addView(TextView(this).apply {
-            text = "Paste a public Instagram reel link, or share a reel to this app."
+            text = "Paste a public Instagram, YouTube or X link, or share a video link to this app."
             textSize = 15f
             setTextColor(Theme.textSecondary(dark))
             setPadding(0, dp(6), 0, dp(16))
         })
 
         input = EditText(this).apply {
-            hint = "https://www.instagram.com/reel/..."
+            hint = "Paste an Instagram, YouTube or X link"
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
             textSize = 15f
@@ -374,8 +365,8 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(TextView(this).apply {
-            text = "Only download reels you own or have permission to save. " +
-                "Private reels won't work."
+            text = "Only download videos you own or have permission to save. " +
+                "Private videos won't work."
             textSize = 12f
             gravity = Gravity.CENTER_HORIZONTAL
             setTextColor(Theme.textMuted(dark))
@@ -404,15 +395,15 @@ class MainActivity : Activity() {
         if (text.isNullOrBlank()) {
             setStatus("Clipboard is empty.", error = true)
         } else {
-            input.setText(ReelExtractor.findLink(text) ?: text)
+            input.setText(MediaExtractor.findLink(text) ?: text)
         }
     }
 
     private fun startDownload() {
         hideKeyboard()
-        val link = ReelExtractor.findLink(input.text.toString())
+        val link = MediaExtractor.findLink(input.text.toString())
         if (link == null) {
-            setStatus("Enter a valid Instagram reel link.", error = true)
+            setStatus("Enter a valid Instagram, YouTube or X video link.", error = true)
             return
         }
         // The app must be able to search the phone and write into the user's Reels folder.
@@ -456,18 +447,22 @@ class MainActivity : Activity() {
         setStatus("Finding video…")
         thread {
             try {
-                val videoUrl = ReelExtractor.resolveVideoUrl(link)
-                val code = ReelExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
+                val videoUrl = MediaExtractor.resolveVideoUrl(link)
+                val code = MediaExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
                 runOnUiThread { saveVideo(videoUrl, code) }
             } catch (e: ReelExtractor.ExtractionException) {
-                // Instagram wouldn't hand the video to a logged-out request: use the login view.
                 runOnUiThread {
                     setBusy(false)
-                    setStatus("Instagram needs you to be logged in. Opening it…")
-                    startActivityForResult(
-                        Intent(this, ReelWebActivity::class.java).putExtra(ReelWebActivity.EXTRA_LINK, link),
-                        REQUEST_WEB
-                    )
+                    if (MediaExtractor.isInstagram(link)) {
+                        // Instagram wouldn't hand the video to a logged-out request: use the login view.
+                        setStatus("Instagram needs you to be logged in. Opening it…")
+                        startActivityForResult(
+                            Intent(this, ReelWebActivity::class.java).putExtra(ReelWebActivity.EXTRA_LINK, link),
+                            REQUEST_WEB
+                        )
+                    } else {
+                        setStatus(e.message ?: "Couldn't get this video.", error = true)
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread {
