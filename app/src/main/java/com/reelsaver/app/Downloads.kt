@@ -98,8 +98,7 @@ object Downloads {
         }
 
         // Prefer the user's own folder over the old fallback, then the folder that already holds the most files.
-        val candidates = found.values.toList()
-        candidates.sortWith(
+        val candidates = found.values.sortedWith(
             compareBy<Candidate> { it.isFallback }
                 .thenByDescending { it.files }
                 .thenBy { it.folder.absolutePath.length }
