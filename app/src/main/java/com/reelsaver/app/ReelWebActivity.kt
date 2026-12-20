@@ -49,6 +49,7 @@ class ReelWebActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Smooth.requestHighRefreshRate(this)
         val link = intent.getStringExtra(EXTRA_LINK)
         val shortCode = link?.let { ReelExtractor.shortCode(it) }
         if (shortCode == null) {

@@ -3,6 +3,7 @@ package com.reelsaver.app
 import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
+import android.animation.LayoutTransition
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
@@ -61,6 +62,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Smooth.requestHighRefreshRate(this)
         buildUi()
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
@@ -255,7 +257,18 @@ class MainActivity : Activity() {
             setPadding(0, dp(32), 0, 0)
         })
 
+        Smooth.pressable(pasteBtn)
+        Smooth.pressable(downloadBtn)
+        Smooth.pressable(updateBtn)
+
         setContentView(root)
+        Smooth.enter(root)
+        // From here on, anything that appears or disappears (update banner, spinner) glides instead of jumping.
+        root.layoutTransition = LayoutTransition().apply {
+            enableTransitionType(LayoutTransition.CHANGING)
+            setDuration(280)
+            setInterpolator(LayoutTransition.CHANGING, Smooth.emphasized)
+        }
     }
 
     private fun pasteFromClipboard() {
@@ -388,7 +401,15 @@ class MainActivity : Activity() {
     }
 
     private fun setStatus(msg: String, error: Boolean = false) {
+        // Only animate when the message really changes, not on every progress tick ("Downloading… 41%").
+        val changed = status.text.take(8) != msg.take(8)
         status.text = msg
         status.setTextColor(Color.parseColor(if (error) "#B91C1C" else "#374151"))
+        if (changed) {
+            status.alpha = 0f
+            status.translationY = resources.displayMetrics.density * 8
+            status.animate().alpha(1f).translationY(0f).setDuration(240)
+                .setInterpolator(Smooth.emphasized).start()
+        }
     }
 }
