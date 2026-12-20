@@ -45,9 +45,9 @@ class MainActivity : Activity() {
 
     private var pendingLink: String? = null
     private var awaitingStorageAccess = false
+    private var loginDialog: LoginDialog? = null
 
     private companion object {
-        const val REQUEST_WEB = 2
         const val UPDATE_INTERVAL_MS = 30_000L
     }
     private lateinit var updateBar: LinearLayout
@@ -115,6 +115,8 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         updateHandler.removeCallbacks(updateTicker)
+        loginDialog?.dismiss()
+        loginDialog = null
         unregisterReceiver(updateReceiver)
         super.onDestroy()
     }
@@ -430,6 +432,7 @@ class MainActivity : Activity() {
 
     private fun startDownload() {
         hideKeyboard()
+        if (loginDialog != null) return
         val link = MediaExtractor.findLink(input.text.toString())
         if (link == null) {
             setStatus("Enter a valid Instagram, YouTube or X video link.", error = true)
@@ -476,22 +479,16 @@ class MainActivity : Activity() {
         setStatus("Finding video…")
         thread {
             try {
+                // Try in the background first. No login screen is shown when this works.
                 val videoUrl = MediaExtractor.resolveVideoUrl(link)
                 val code = MediaExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
                 runOnUiThread { saveVideo(videoUrl, code) }
             } catch (e: ReelExtractor.ExtractionException) {
+                // The site needs a login. Show the login page in a small pop-up window.
                 runOnUiThread {
-                    setBusy(false)
-                    if (MediaExtractor.isInstagram(link)) {
-                        // Instagram wouldn't hand the video to a logged-out request: use the login view.
-                        setStatus("Instagram needs you to be logged in. Opening it…")
-                        startActivityForResult(
-                            Intent(this, ReelWebActivity::class.java).putExtra(ReelWebActivity.EXTRA_LINK, link),
-                            REQUEST_WEB
-                        )
-                    } else {
-                        setStatus(e.message ?: "Couldn't get this video.", error = true)
-                    }
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    setStatus("Login needed. Opening the site in a pop-up…")
+                    showLoginDialog(link)
                 }
             } catch (e: Exception) {
                 runOnUiThread {
@@ -502,18 +499,25 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQUEST_WEB) {
-            val videoUrl = data?.getStringExtra("videoUrl")
-            if (resultCode == RESULT_OK && videoUrl != null) {
-                val code = data.getStringExtra("code") ?: System.currentTimeMillis().toString()
+    /** Shows the site's login page in a rounded pop-up. The download starts when the video is found. */
+    private fun showLoginDialog(link: String) {
+        loginDialog?.dismiss()
+        val dialog = LoginDialog(
+            this,
+            link,
+            onFound = { videoUrl, code ->
+                loginDialog = null
+                setStatus("Video found. Starting download…")
                 saveVideo(videoUrl, code)
-            } else {
+            },
+            onCancel = {
+                loginDialog = null
+                setBusy(false)
                 setStatus("Cancelled.")
             }
-        }
+        )
+        loginDialog = dialog
+        dialog.show()
     }
 
     /** Searches the phone for the user's Reels folder, then downloads the video into it. */
