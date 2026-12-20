@@ -31,7 +31,8 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * One screen, one job: turn an Instagram reel link into a video in Movies/Reels.
+ * One screen, one job: turn an Instagram reel link into a video in the phone's "Reels" folder
+ * (searched for on the phone, or Movies/Reels when no such folder exists).
  * Works by pasting a link, or via Instagram's Share > Reel Saver.
  */
 class MainActivity : Activity() {
@@ -42,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var downloadBtn: Button
 
     private var pendingLink: String? = null
+    private var awaitingStorageAccess = false
 
     private companion object {
         const val REQUEST_WEB = 2
@@ -74,6 +76,15 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (awaitingStorageAccess) {
+            awaitingStorageAccess = false
+            val link = pendingLink
+            pendingLink = null
+            if (link != null) {
+                if (Downloads.hasStorageAccess(this)) runDownload(link)
+                else setStatus("Storage access is needed to find your Reels folder and save the video.", error = true)
+            }
+        }
         val now = System.currentTimeMillis()
         if (now - lastUpdateCheck > 30_000) {
             lastUpdateCheck = now
@@ -318,15 +329,29 @@ class MainActivity : Activity() {
             setStatus("Enter a valid Instagram reel link.", error = true)
             return
         }
-        // Android 9 and below need storage permission for public folders.
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
-            checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-        ) {
+        // The app must be able to search the phone and write into the user's Reels folder.
+        if (!Downloads.hasStorageAccess(this)) {
             pendingLink = link
-            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
+            requestStorageAccess()
             return
         }
         runDownload(link)
+    }
+
+    private fun requestStorageAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            setStatus("Allow \"All files access\" so the app can find and save to your Reels folder.")
+            awaitingStorageAccess = true
+            try {
+                startActivity(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            } catch (e: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
+        }
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
@@ -336,7 +361,7 @@ class MainActivity : Activity() {
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED && link != null) {
             runDownload(link)
         } else {
-            setStatus("Storage permission is needed to save the video.", error = true)
+            setStatus("Storage permission is needed to find your Reels folder and save the video.", error = true)
         }
     }
 
@@ -347,10 +372,7 @@ class MainActivity : Activity() {
             try {
                 val videoUrl = ReelExtractor.resolveVideoUrl(link)
                 val code = ReelExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
-                runOnUiThread {
-                    trackDownload(Downloads.enqueueVideo(this, videoUrl, Downloads.fileNameFor(code)))
-                    setBusy(false)
-                }
+                runOnUiThread { saveVideo(videoUrl, code) }
             } catch (e: ReelExtractor.ExtractionException) {
                 // Instagram wouldn't hand the video to a logged-out request: use the login view.
                 runOnUiThread {
@@ -374,56 +396,41 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_WEB) {
-            val id = data?.getLongExtra("downloadId", -1L) ?: -1L
-            if (resultCode == RESULT_OK && id >= 0) {
-                trackDownload(id)
+            val videoUrl = data?.getStringExtra("videoUrl")
+            if (resultCode == RESULT_OK && videoUrl != null) {
+                val code = data.getStringExtra("code") ?: System.currentTimeMillis().toString()
+                saveVideo(videoUrl, code)
             } else {
                 setStatus("Cancelled.")
             }
         }
     }
 
-    /** Watches a download and shows its progress, success, or the reason it failed. */
-    private fun trackDownload(id: Long) {
-        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    /** Searches the phone for the user's Reels folder, then downloads the video into it. */
+    private fun saveVideo(videoUrl: String, code: String) {
         val ui = Handler(Looper.getMainLooper())
-        var ticks = 0
-        val check = object : Runnable {
-            override fun run() {
-                var again = true
-                dm.query(DownloadManager.Query().setFilterById(id)).use { c ->
-                    if (!c.moveToFirst()) {
-                        setStatus("The download was removed.", error = true)
-                        again = false
-                    } else {
-                        val status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                        val reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
-                        val got = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                        val total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                        when (status) {
-                            DownloadManager.STATUS_SUCCESSFUL -> {
-                                setStatus("Saved to Movies/Reels (${got / 1024} KB). Open your Gallery or Files app to watch it.")
-                                again = false
-                            }
-                            DownloadManager.STATUS_FAILED -> {
-                                setStatus("Download failed: ${Downloads.describeReason(reason)}.", error = true)
-                                again = false
-                            }
-                            DownloadManager.STATUS_PAUSED ->
-                                setStatus("Download paused: ${Downloads.describeReason(reason)}.")
-                            DownloadManager.STATUS_PENDING ->
-                                setStatus("Download queued…")
-                            else -> setStatus(
-                                if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB"
-                            )
-                        }
+        setBusy(true)
+        setStatus("Looking for your Reels folder…")
+        thread {
+            try {
+                val destination = Downloads.findReelsFolder(this) ?: Downloads.defaultDestination()
+                val saved = Downloads.download(videoUrl, destination.folder, Downloads.fileNameFor(code)) { got, total ->
+                    ui.post {
+                        setStatus(if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB")
                     }
                 }
-                ticks++
-                if (again && ticks < 300) ui.postDelayed(this, 1000)
+                Downloads.scan(this, saved)
+                ui.post {
+                    setBusy(false)
+                    setStatus("Saved to ${destination.label} (${saved.length() / 1024} KB). Open your Gallery or Files app to watch it.")
+                }
+            } catch (e: Exception) {
+                ui.post {
+                    setBusy(false)
+                    setStatus(e.message ?: "Something went wrong.", error = true)
+                }
             }
         }
-        ui.post(check)
     }
 
     private fun setBusy(busy: Boolean) {
