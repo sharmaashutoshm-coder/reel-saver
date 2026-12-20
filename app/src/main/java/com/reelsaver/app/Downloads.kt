@@ -50,7 +50,6 @@ object Downloads {
         class Candidate(val folder: File, val label: String, val files: Int, val isFallback: Boolean)
 
         val found = LinkedHashMap<String, Candidate>()
-
         fun addCandidate(folder: File, root: File) {
             if (found.containsKey(folder.absolutePath)) return
             val rel = folder.absolutePath.removePrefix(root.absolutePath).trimStart('/')
@@ -165,6 +164,14 @@ object Downloads {
         return roots.filter { it.isDirectory && it.canRead() }
     }
 
+    /** The Referer header each video server expects. A wrong one can get the request refused (403). */
+    private fun refererFor(videoUrl: String): String? = when {
+        videoUrl.contains("cdninstagram", true) || videoUrl.contains("fbcdn", true) -> "https://www.instagram.com/"
+        videoUrl.contains("googlevideo", true) -> "https://www.youtube.com/"
+        videoUrl.contains("twimg", true) || videoUrl.contains("x.com", true) || videoUrl.contains("twitter.com", true) -> "https://x.com/"
+        else -> null
+    }
+
     /**
      * Downloads [videoUrl] into [folder] and returns the saved file.
      * [onProgress] is called from the calling thread with (bytes downloaded, total bytes or -1).
@@ -185,11 +192,14 @@ object Downloads {
             connectTimeout = 30_000
             readTimeout = 60_000
             setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Referer", "https://www.instagram.com/")
+            setRequestProperty("Accept", "*/*")
+            setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+            // Send only the referer that matches the video's own site.
+            refererFor(videoUrl)?.let { setRequestProperty("Referer", it) }
         }
         try {
             val code = conn.responseCode
-            if (code !in 200..299) throw IOException("the server answered HTTP $code")
+            if (code !in 200..299) throw IOException("Download failed: the server answered HTTP $code")
             val total = conn.contentLengthLong
             var got = 0L
             var reported = 0L
@@ -227,7 +237,9 @@ object Downloads {
     /** Asks the gallery and Files app to show the saved video right away. */
     fun scan(context: Context, file: File) {
         try {
-            MediaScannerConnection.scanFile(context, arrayOf(file.absolutePath), arrayOf("video/mp4"), null)
+            MediaScannerConnection.scanFile(
+                context, arrayOf(file.absolutePath), arrayOf("video/mp4"), null
+            )
         } catch (e: Exception) {
             // The file is saved; the gallery will pick it up on its next scan.
         }
