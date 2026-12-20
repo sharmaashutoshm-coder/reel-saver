@@ -23,7 +23,7 @@ object Updater {
             setRequestProperty("User-Agent", "ReelSaver-Updater")
         }
         try {
-            if (conn.responseCode != 200) return null
+            if (conn.responseCode != 200) throw java.io.IOException("GitHub answered HTTP ${conn.responseCode}")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val build = json.optString("tag_name").removePrefix("build-").toIntOrNull() ?: return null
             if (build <= currentVersionCode) return null

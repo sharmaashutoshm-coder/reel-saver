@@ -67,8 +67,18 @@ class MainActivity : Activity() {
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
         else registerReceiver(updateReceiver, filter)
-        checkForUpdate()
         handleIntent(intent)
+    }
+
+    private var lastUpdateCheck = 0L
+
+    override fun onResume() {
+        super.onResume()
+        val now = System.currentTimeMillis()
+        if (now - lastUpdateCheck > 30_000) {
+            lastUpdateCheck = now
+            checkForUpdate()
+        }
     }
 
     override fun onDestroy() {
@@ -84,15 +94,28 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") pi.versionCode
     }
 
-    private fun checkForUpdate() {
+    private fun checkForUpdate(manual: Boolean = false) {
+        if (manual) setStatus("Checking for updates…")
         thread {
-            val update = try { Updater.check(currentVersionCode()) } catch (e: Exception) { null }
-            if (update != null) runOnUiThread {
-                availableUpdate = update
-                updateText.text = "Update available (build ${update.build})"
-                updateBtn.text = "Install"
-                updateBtn.isEnabled = true
-                updateBar.visibility = View.VISIBLE
+            var failure: String? = null
+            val update = try {
+                Updater.check(currentVersionCode())
+            } catch (e: Exception) {
+                failure = e.message ?: e.javaClass.simpleName
+                null
+            }
+            runOnUiThread {
+                if (update != null) {
+                    availableUpdate = update
+                    updateText.text = "Update available (build ${update.build})"
+                    updateBtn.text = "Install"
+                    updateBtn.isEnabled = true
+                    updateBar.visibility = View.VISIBLE
+                    if (manual) setStatus("Build ${update.build} is available. Tap Install at the top.")
+                } else if (manual) {
+                    if (failure != null) setStatus("Couldn't check for updates: $failure", error = true)
+                    else setStatus("You're on the latest version (build ${currentVersionCode()}).")
+                }
             }
         }
     }
@@ -255,6 +278,14 @@ class MainActivity : Activity() {
             textSize = 12f
             setTextColor(Color.parseColor("#9CA3AF"))
             setPadding(0, dp(32), 0, 0)
+        })
+
+        root.addView(TextView(this).apply {
+            text = "Build ${currentVersionCode()} · Check for updates"
+            textSize = 13f
+            setTextColor(Color.parseColor("#2563EB"))
+            setPadding(0, dp(16), 0, dp(8))
+            setOnClickListener { checkForUpdate(manual = true) }
         })
 
         Smooth.pressable(pasteBtn)
