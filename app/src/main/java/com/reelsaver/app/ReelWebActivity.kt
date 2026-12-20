@@ -3,6 +3,7 @@ package com.reelsaver.app
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -50,6 +51,8 @@ class ReelWebActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Smooth.requestHighRefreshRate(this)
+        val dark = Theme.isDark(this)
+        Theme.applyBars(this, dark)
         val link = intent.getStringExtra(EXTRA_LINK)
         val shortCode = link?.let { ReelExtractor.shortCode(it) }
         if (shortCode == null) {
@@ -65,19 +68,24 @@ class ReelWebActivity : Activity() {
 
         statusView = TextView(this).apply {
             textSize = 14f
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(Theme.textPrimary(dark))
             text = "Loading Instagram…"
         }
         val cancel = Button(this).apply {
             text = "Cancel"
             isAllCaps = false
+            setTextColor(Theme.textPrimary(dark))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Theme.secondaryButton(dark))
+            }
             setOnClickListener { setResult(RESULT_CANCELED); finish() }
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(8), dp(8), dp(8))
-            setBackgroundColor(Color.parseColor("#F3F4F6"))
+            setBackgroundColor(Theme.webBarBackground(dark))
             addView(statusView, LinearLayout.LayoutParams(0, -2, 1f))
             addView(cancel, LinearLayout.LayoutParams(-2, dp(44)))
         }
@@ -87,6 +95,7 @@ class ReelWebActivity : Activity() {
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.userAgentString = USER_AGENT
+            setBackgroundColor(Theme.background(dark))
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webViewClient = object : WebViewClient() {
@@ -109,7 +118,7 @@ class ReelWebActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Theme.background(dark))
             addView(bar, LinearLayout.LayoutParams(-1, -2))
             addView(web, LinearLayout.LayoutParams(-1, 0, 1f))
         }

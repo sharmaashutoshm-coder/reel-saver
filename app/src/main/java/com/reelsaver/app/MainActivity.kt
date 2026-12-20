@@ -50,7 +50,6 @@ class MainActivity : Activity() {
         const val REQUEST_WEB = 2
         const val UPDATE_INTERVAL_MS = 30_000L
     }
-
     private lateinit var updateBar: LinearLayout
     private lateinit var updateText: TextView
     private lateinit var updateBtn: Button
@@ -67,13 +66,13 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Smooth.requestHighRefreshRate(this)
+        Theme.applyBars(this, Theme.isDark(this))
         buildUi()
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
         else registerReceiver(updateReceiver, filter)
         handleIntent(intent)
     }
-
     private var checkingUpdate = false
     private var updateDownloading = false
     private val updateHandler = Handler(Looper.getMainLooper())
@@ -166,11 +165,12 @@ class MainActivity : Activity() {
         updateBtn.isEnabled = false
         updateBtn.text = "Downloading…"
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val request = DownloadManager.Request(Uri.parse(update.apkUrl))
-            .setTitle("Reel Saver update")
-            .setMimeType("application/vnd.android.package-archive")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-            .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ReelSaver-update.apk")
+        val request =
+            DownloadManager.Request(Uri.parse(update.apkUrl))
+                .setTitle("Reel Saver update")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ReelSaver-update.apk")
         updateDownloadId = dm.enqueue(request)
     }
 
@@ -215,19 +215,29 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun buildUi() {
+        val dark = Theme.isDark(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(40), dp(24), dp(24))
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Theme.background(dark))
+        }
+
+        fun styleSecondary(button: Button) {
+            button.isAllCaps = false
+            button.setTextColor(Theme.textPrimary(dark))
+            button.background = GradientDrawable().apply {
+                cornerRadius = dp(10).toFloat()
+                setColor(Theme.secondaryButton(dark))
+            }
         }
 
         updateText = TextView(this).apply {
             textSize = 14f
-            setTextColor(Color.parseColor("#1E3A8A"))
+            setTextColor(Theme.updateBarText(dark))
         }
         updateBtn = Button(this).apply {
             text = "Install"
-            isAllCaps = false
+            styleSecondary(this)
             setOnClickListener { startUpdate() }
         }
         updateBar = LinearLayout(this).apply {
@@ -237,7 +247,7 @@ class MainActivity : Activity() {
             setPadding(dp(14), dp(8), dp(8), dp(8))
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#DBEAFE"))
+                setColor(Theme.updateBarBackground(dark))
             }
             addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
             addView(updateBtn, LinearLayout.LayoutParams(-2, dp(44)))
@@ -248,12 +258,12 @@ class MainActivity : Activity() {
             text = "Reel Saver"
             textSize = 28f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#111827"))
+            setTextColor(Theme.textPrimary(dark))
         })
         root.addView(TextView(this).apply {
             text = "Paste a public Instagram reel link, or share a reel to this app."
             textSize = 15f
-            setTextColor(Color.parseColor("#6B7280"))
+            setTextColor(Theme.textSecondary(dark))
             setPadding(0, dp(6), 0, dp(24))
         })
 
@@ -262,10 +272,13 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
             textSize = 15f
+            setTextColor(Theme.textPrimary(dark))
+            setHintTextColor(Theme.inputHint(dark))
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.parseColor("#D1D5DB"))
+                setColor(Theme.inputBackground(dark))
+                setStroke(dp(1), Theme.inputStroke(dark))
             }
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2))
@@ -276,7 +289,7 @@ class MainActivity : Activity() {
         }
         val pasteBtn = Button(this).apply {
             text = "Paste"
-            isAllCaps = false
+            styleSecondary(this)
             setOnClickListener { pasteFromClipboard() }
         }
         downloadBtn = Button(this).apply {
@@ -285,7 +298,7 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 cornerRadius = dp(10).toFloat()
-                setColor(Color.parseColor("#1F2937"))
+                setColor(Theme.downloadButton(dark))
             }
             setOnClickListener { startDownload() }
         }
@@ -310,16 +323,24 @@ class MainActivity : Activity() {
             text = "Only download reels you own or have permission to save. " +
                 "Private reels won't work."
             textSize = 12f
-            setTextColor(Color.parseColor("#9CA3AF"))
+            setTextColor(Theme.textMuted(dark))
             setPadding(0, dp(32), 0, 0)
         })
 
         root.addView(TextView(this).apply {
             text = "Build ${currentVersionCode()} · Check for updates"
             textSize = 13f
-            setTextColor(Color.parseColor("#2563EB"))
-            setPadding(0, dp(16), 0, dp(8))
+            setTextColor(Theme.link(dark))
+            setPadding(0, dp(16), 0, dp(4))
             setOnClickListener { checkForUpdate(manual = true) }
+        })
+
+        root.addView(TextView(this).apply {
+            text = if (dark) "Switch to light mode" else "Switch to dark mode"
+            textSize = 13f
+            setTextColor(Theme.link(dark))
+            setPadding(0, dp(4), 0, dp(8))
+            setOnClickListener { Theme.toggle(this@MainActivity) }
         })
 
         Smooth.pressable(pasteBtn)
@@ -480,7 +501,8 @@ class MainActivity : Activity() {
         // Only animate when the message really changes, not on every progress tick ("Downloading… 41%").
         val changed = status.text.take(8) != msg.take(8)
         status.text = msg
-        status.setTextColor(Color.parseColor(if (error) "#B91C1C" else "#374151"))
+        val dark = Theme.isDark(this)
+        status.setTextColor(if (error) Theme.errorText(dark) else Theme.statusText(dark))
         if (changed) {
             hideKeyboard()
             status.alpha = 0f
