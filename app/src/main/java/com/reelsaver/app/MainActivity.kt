@@ -329,7 +329,7 @@ class MainActivity : Activity() {
         downloadBtn = Button(this).apply {
             text = "Download"
             styleSecondary(this)
-            setTextColor(Color.WHITE)
+            setTextColor(Theme.onDownloadButton())
             background = GradientDrawable().apply {
                 cornerRadius = radius
                 setColor(Theme.downloadButton(dark))
@@ -340,6 +340,7 @@ class MainActivity : Activity() {
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
             visibility = View.GONE
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent())
         }
         root.addView(progress, LinearLayout.LayoutParams(-2, -2).apply {
             topMargin = gap; gravity = Gravity.CENTER_HORIZONTAL

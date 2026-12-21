@@ -101,7 +101,9 @@ class LoginDialog(
             setTextColor(Theme.textPrimary(dark))
             text = "Loading $siteName…"
         }
-        progressBar = ProgressBar(context, null, android.R.attr.progressBarStyleSmall)
+        progressBar = ProgressBar(context, null, android.R.attr.progressBarStyleSmall).apply {
+            indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent())
+        }
         val tryAgain = smallButton("Try again") { retry() }
         val cancel = smallButton("Cancel") { cancelLogin() }
         val bar = LinearLayout(context).apply {

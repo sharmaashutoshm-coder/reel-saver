@@ -1,7 +1,11 @@
 <resources>
     <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:statusBarColor">#F3FAFE</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#F3FAFE</item>
+        <item name="android:windowBackground">#F3FAFE</item>
+        <!-- Tangerine: text selection handles, cursors, progress bars -->
+        <item name="android:colorAccent">#FA6916</item>
+        <item name="android:colorControlActivated">#FA6916</item>
     </style>
 </resources>

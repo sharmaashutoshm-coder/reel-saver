@@ -29,21 +29,40 @@ object Theme {
         activity.recreate()
     }
 
-    fun background(dark: Boolean) = Color.parseColor(if (dark) "#111827" else "#FFFFFF")
-    fun textPrimary(dark: Boolean) = Color.parseColor(if (dark) "#F9FAFB" else "#111827")
-    fun textSecondary(dark: Boolean) = Color.parseColor(if (dark) "#9CA3AF" else "#6B7280")
-    fun textMuted(dark: Boolean) = Color.parseColor(if (dark) "#6B7280" else "#9CA3AF")
-    fun statusText(dark: Boolean) = Color.parseColor(if (dark) "#E5E7EB" else "#374151")
-    fun errorText(dark: Boolean) = Color.parseColor(if (dark) "#FCA5A5" else "#B91C1C")
-    fun link(dark: Boolean) = Color.parseColor(if (dark) "#93C5FD" else "#2563EB")
-    fun inputBackground(dark: Boolean) = Color.parseColor(if (dark) "#1F2937" else "#FFFFFF")
-    fun inputStroke(dark: Boolean) = Color.parseColor(if (dark) "#4B5563" else "#D1D5DB")
-    fun inputHint(dark: Boolean) = Color.parseColor(if (dark) "#6B7280" else "#9CA3AF")
-    fun updateBarBackground(dark: Boolean) = Color.parseColor(if (dark) "#1E3A8A" else "#DBEAFE")
-    fun updateBarText(dark: Boolean) = Color.parseColor(if (dark) "#DBEAFE" else "#1E3A8A")
-    fun downloadButton(dark: Boolean) = Color.parseColor(if (dark) "#2563EB" else "#1F2937")
-    fun secondaryButton(dark: Boolean) = Color.parseColor(if (dark) "#374151" else "#E5E7EB")
-    fun webBarBackground(dark: Boolean) = Color.parseColor(if (dark) "#1F2937" else "#F3F4F6")
+    // The two brand colours. Everything else is a tint or shade of one of them.
+    const val TANGERINE = 0xFFFA6916.toInt() // main accent: actions, links, the spinner
+    const val ICE = 0xFF9BD8FC.toInt()       // second accent: surfaces, borders, secondary buttons
+
+    /** Accent used for progress indicators in both modes. */
+    fun accent() = TANGERINE
+
+    // Surfaces: a very light Ice tint in light mode, a deep Ice-blue night shade in dark mode.
+    fun background(dark: Boolean) = Color.parseColor(if (dark) "#0B1A24" else "#F3FAFE")
+    fun inputBackground(dark: Boolean) = Color.parseColor(if (dark) "#112A3A" else "#FFFFFF")
+    fun inputStroke(dark: Boolean) = if (dark) Color.parseColor("#2F5873") else ICE
+    fun webBarBackground(dark: Boolean) = Color.parseColor(if (dark) "#112A3A" else "#DDF1FD")
+
+    // Text: tinted toward Ice-blue so greys don't fight the palette.
+    fun textPrimary(dark: Boolean) = Color.parseColor(if (dark) "#EAF6FD" else "#10202B")
+    fun textSecondary(dark: Boolean) = Color.parseColor(if (dark) "#9FB8C8" else "#4A6475")
+    fun textMuted(dark: Boolean) = Color.parseColor(if (dark) "#7C97A8" else "#58717F")
+    fun statusText(dark: Boolean) = Color.parseColor(if (dark) "#D6EAF6" else "#1F3442")
+    fun inputHint(dark: Boolean) = Color.parseColor(if (dark) "#7C97A8" else "#58717F")
+
+    // Errors stay inside the palette: a deeper Tangerine (light mode) or a lighter one (dark mode).
+    fun errorText(dark: Boolean) = Color.parseColor(if (dark) "#FF9A5C" else "#B93C00")
+
+    // Links: Ice on dark; a darker Tangerine on light so small text stays readable.
+    fun link(dark: Boolean) = if (dark) ICE else Color.parseColor("#C2500A")
+
+    // Update banner: Ice itself in light mode, a deep Ice shade in dark mode.
+    fun updateBarBackground(dark: Boolean) = if (dark) Color.parseColor("#163B52") else ICE
+    fun updateBarText(dark: Boolean) = if (dark) ICE else Color.parseColor("#0B2A3B")
+
+    // Buttons: Tangerine for the main action (dark text keeps it readable), Ice for the rest.
+    fun downloadButton(dark: Boolean) = TANGERINE
+    fun onDownloadButton() = Color.parseColor("#1A1208")
+    fun secondaryButton(dark: Boolean) = if (dark) Color.parseColor("#24475E") else ICE
 
     /** Paints the status bar and the navigation bar to match the mode. Call this after setContentView. */
     fun applyBars(activity: Activity, dark: Boolean) {
