@@ -28,6 +28,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import kotlin.concurrent.thread
 
@@ -400,7 +401,39 @@ class MainActivity : Activity() {
         Smooth.pressable(themeBtn)
         Smooth.pressable(updateBtn)
 
-        setContentView(root)
+        // The ScrollView lets the screen shrink smoothly when the keyboard opens.
+        val scroller = ScrollView(this).apply {
+            isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isVerticalScrollBarEnabled = false
+            setBackgroundColor(Theme.background(dark))
+        }
+        scroller.addView(
+            root,
+            ScrollView.LayoutParams(ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT)
+        )
+
+        // Follow the window height. When it shrinks (keyboard opens), slide the content so the
+        // link box and the Download button stay just above the keyboard. When it grows again,
+        // slide back to the centered position.
+        var lastViewportHeight = 0
+        scroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _, _ ->
+            val height = scroller.height
+            if (height == lastViewportHeight) return@addOnLayoutChangeListener
+            val shrank = height < lastViewportHeight
+            lastViewportHeight = height
+            if (shrank) {
+                scroller.post {
+                    val margin = dp(12)
+                    val target = (downloadBtn.bottom + margin - scroller.height).coerceAtLeast(0)
+                    scroller.smoothScrollTo(0, target)
+                }
+            } else if (scroller.scrollY != 0) {
+                scroller.smoothScrollTo(0, 0)
+            }
+        }
+
+        setContentView(scroller)
         Smooth.enter(root)
         // From here on, anything that appears or disappears (update banner, spinner) glides instead of jumping.
         root.layoutTransition = LayoutTransition().apply {
