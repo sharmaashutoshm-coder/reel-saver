@@ -1,4 +1,4 @@
-# Reel Saver
+# Icebox
 
 Single-purpose Android app: download a public Instagram reel, YouTube video or X (Twitter) video.
 
@@ -9,7 +9,7 @@ Single-purpose Android app: download a public Instagram reel, YouTube video or X
 ## Use
 - Open the app, paste an Instagram, YouTube or X video link, tap Download, or
 - Copy a supported link. The app puts it in the link box by itself when it opens or comes back.
-- In Instagram or another app: Share > Reel Saver (it starts downloading automatically).
+- In Instagram or another app: Share > Icebox (it starts downloading automatically).
 
 Supported links:
 - Instagram: `instagram.com/reel/...`, `instagram.com/p/...` (public reels/posts)

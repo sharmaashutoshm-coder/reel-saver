@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ReelSaver"
+rootProject.name = "Icebox"
 include(":app")

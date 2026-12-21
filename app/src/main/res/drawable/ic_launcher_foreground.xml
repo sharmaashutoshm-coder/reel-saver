@@ -4,11 +4,14 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Down arrow (white) into a tray (Ice) on a Tangerine background -->
+    <!-- Isometric ice cube, kept inside the 66dp safe zone of an adaptive icon -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,28h8v22h10L54,66L40,50h10z" />
+        android:fillColor="#E8F6FE"
+        android:pathData="M54,29.5L75.6,41.8L54,54L32.4,41.8Z" />
     <path
         android:fillColor="#9BD8FC"
-        android:pathData="M34,72h40v6h-40z" />
+        android:pathData="M32.4,41.8L54,54L54,78.5L32.4,66.2Z" />
+    <path
+        android:fillColor="#78BDEB"
+        android:pathData="M54,54L75.6,41.8L75.6,66.2L54,78.5Z" />
 </vector>

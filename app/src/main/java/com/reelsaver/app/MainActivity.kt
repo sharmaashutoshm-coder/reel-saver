@@ -165,7 +165,7 @@ class MainActivity : Activity() {
         val update = availableUpdate ?: return
         // Android needs a one-time permission for this app to install APKs.
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
-            setStatus("Allow Reel Saver to install updates, then tap Install again.")
+            setStatus("Allow Icebox to install updates, then tap Install again.")
             startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
             )
@@ -177,10 +177,10 @@ class MainActivity : Activity() {
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request =
             DownloadManager.Request(Uri.parse(update.apkUrl))
-                .setTitle("Reel Saver update")
+                .setTitle("Icebox update")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
-                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "ReelSaver-update.apk")
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "Icebox-update.apk")
         updateDownloadId = dm.enqueue(request)
     }
 
@@ -293,7 +293,7 @@ class MainActivity : Activity() {
         root.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
 
         root.addView(TextView(this).apply {
-            text = "Reel Saver"
+            text = "Icebox"
             textSize = 28f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Theme.textPrimary(dark))
