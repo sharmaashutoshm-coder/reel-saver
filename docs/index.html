@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#F3FAFE">
+<meta name="description" content="Icebox - save public Instagram, YouTube and X video links in your browser.">
+<title>Icebox</title>
+<style>
+:root { --radius: 10px; --shadow: rgba(13, 45, 69, 0.18); }
+:root[data-theme="light"] {
+  --bg: #F3FAFE;
+  --text-primary: #10202B;
+  --text-secondary: #4A6475;
+  --text-muted: #58717F;
+  --text-hint: #58717F;
+  --status: #1F3442;
+  --error: #B93C00;
+  --accent: #FA6916;
+  --input-bg: #FFFFFF;
+  --input-stroke: #9BD8FC;
+  --input-edge: #B9D7EA;
+  --secondary: #9BD8FC;
+  --secondary-edge: #709CB5;
+  --download: #FA6916;
+  --download-edge: #B44C10;
+  --on-download: #1A1208;
+  --update-bg: #9BD8FC;
+  --update-text: #0B2A3B;
+}
+:root[data-theme="dark"] {
+  --bg: #0B1A24;
+  --text-primary: #EAF6FD;
+  --text-secondary: #9FB8C8;
+  --text-muted: #7C97A8;
+  --text-hint: #7C97A8;
+  --status: #D6EAF6;
+  --error: #FF9A5C;
+  --accent: #FA6916;
+  --input-bg: #112A3A;
+  --input-stroke: #2F5873;
+  --input-edge: #0A1E2B;
+  --secondary: #24475E;
+  --secondary-edge: #1A3344;
+  --download: #FA6916;
+  --download-edge: #B44C10;
+  --on-download: #1A1208;
+  --update-bg: #163B52;
+  --update-text: #9BD8FC;
+  --shadow: rgba(0, 0, 0, 0.40);
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  transition: background-color 240ms ease, color 240ms ease;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+#root {
+  max-width: 560px;
+  margin: 0 auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
+.subtitle { margin: 6px 0 16px; font-size: 15px; line-height: 1.4; color: var(--text-secondary); }
+.link-box {
+  width: 100%;
+  height: 48px;
+  padding: 0 14px 4px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--text-primary);
+  background: var(--input-bg);
+  border: 0;
+  outline: none;
+  border-radius: var(--radius);
+  box-shadow: 0 4px 0 var(--input-edge), 0 8px 16px var(--shadow), inset 0 0 0 1px var(--input-stroke);
+  transition: box-shadow 220ms cubic-bezier(.2, 0, 0, 1), background-color 240ms ease;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.link-box::placeholder { color: var(--text-hint); opacity: .9; }
+.link-box:focus { box-shadow: 0 4px 0 var(--input-edge), 0 10px 20px var(--shadow), inset 0 0 0 2px var(--accent); }
+.btn {
+  --btn-bg: var(--secondary);
+  --btn-edge: var(--secondary-edge);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 12px 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--btn-bg);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  box-shadow: 0 4px 0 var(--btn-edge), 0 8px 14px var(--shadow);
+  transition: transform 260ms cubic-bezier(.34, 1.56, .64, 1), box-shadow 260ms cubic-bezier(.34, 1.56, .64, 1), background-color 240ms ease;
+}
+.btn.pressed, .btn:active {
+  transform: translateY(4px) scale(.97);
+  box-shadow: 0 0 0 var(--btn-edge), 0 2px 5px var(--shadow);
+  transition-duration: 90ms;
+  transition-timing-function: cubic-bezier(.2, 0, 0, 1);
+}
+.btn:disabled { opacity: .65; cursor: default; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-download {
+  --btn-bg: var(--download);
+  --btn-edge: var(--download-edge);
+  width: 100%;
+  margin-top: 12px;
+  color: var(--on-download);
+  font-size: 15px;
+}
+.btn-update {
+  --btn-bg: var(--input-bg);
+  --btn-edge: var(--input-edge);
+  height: 40px;
+  padding: 0 12px 4px;
+  font-size: 13px;
+  flex: none;
+}
+.row { display: flex; gap: 12px; margin-top: 16px; }
+.row .btn { flex: 1 1 0; min-width: 0; font-size: clamp(12px, 3.6vw, 14px); padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.status {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--status);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.status.error { color: var(--error); }
+.status-in { animation: statusIn 240ms cubic-bezier(.2, 0, 0, 1) backwards; }
+.manual-link { width: 100%; height: 44px; margin-top: 12px; }
+.progress-wrap { display: flex; justify-content: center; margin-top: 12px; }
+.spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(127, 127, 127, .28);
+  border-top-color: var(--accent);
+  animation: spin 800ms linear infinite;
+}
+.update-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 8px 8px 8px 12px;
+  border-radius: var(--radius);
+  background: var(--update-bg);
+  color: var(--update-text);
+  animation: barIn 280ms cubic-bezier(.2, 0, 0, 1) backwards;
+}
+#updateText { flex: 1; font-size: 14px; }
+.meta { margin: 12px 0 0; font-size: 12px; text-align: center; color: var(--text-muted); }
+.meta.small { line-height: 1.4; }
+.hidden { display: none !important; }
+.enter { animation: enter 420ms cubic-bezier(.2, 0, 0, 1) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes statusIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes barIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .enter, .status-in, .update-bar, .spinner { animation: none; }
+  .btn, .link-box, body { transition: none; }
+}
+</style>
+<script>
+(function () {
+  try {
+    var saved = localStorage.getItem("reel_saver_theme");
+    var dark = saved === "dark" || (!saved && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+<main id="root">
+  <div id="updateBar" class="update-bar hidden">
+    <span id="updateText"></span>
+    <button id="updateBtn" class="btn btn-update" type="button">Reload</button>
+  </div>
+  <h1>Icebox</h1>
+  <p class="subtitle">Paste a public Instagram, YouTube or X link, or share a video link to this app.</p>
+  <input id="input" class="link-box" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste an Instagram, YouTube or X link" aria-label="Video link">
+  <button id="downloadBtn" class="btn btn-download" type="button">Download</button>
+  <div id="progressWrap" class="progress-wrap hidden"><div class="spinner" aria-hidden="true"></div></div>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+  <a id="manualLink" class="btn manual-link hidden" target="_blank" rel="noopener noreferrer">Open video in a new tab to save it</a>
+  <div class="row">
+    <button id="checkBtn" class="btn" type="button">Check for updates</button>
+    <button id="themeBtn" class="btn" type="button">Dark mode</button>
+  </div>
+  <p id="buildLabel" class="meta"></p>
+  <p class="meta small">Only download videos you own or have permission to save. Private videos won't work.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  var WEB_BUILD = 36;
+  var SITE_ID = "web-3d-1";
+  var REPO = "sharmaashutoshm-coder/reel-saver";
+  var BRANCH = "main";
+  var THEME_KEY = "reel_saver_theme";
+  var PROXY_ERRORS = [401, 403, 429, 500, 502, 503, 504];
+  var PROXY_LIMIT = 10 * 1024 * 1024;
+
+  // Free, keyless CORS proxies. They only fetch public pages and files.
+  // They forward GET and POST. Video answers are limited to about 10 MB.
+  var PROXIES = [
+    { name: "cors.page", get: function (u) { return "https://cors.page/fetch?url=" + encodeURIComponent(u); }, post: function (u) { return "https://cors.page/fetch?url=" + encodeURIComponent(u); } },
+    { name: "freeproxy.dev", get: function (u) { return "https://freeproxy.dev/p?url=" + encodeURIComponent(u); }, post: function (u) { return "https://freeproxy.dev/p?url=" + encodeURIComponent(u); } },
+    { name: "cors-proxy.online", get: function (u) { return "https://cors-proxy.online/proxy?url=" + encodeURIComponent(u); }, post: function (u) { return "https://cors-proxy.online/proxy?url=" + encodeURIComponent(u); } },
+    { name: "allorigins", get: function (u) { return "https://api.allorigins.win/raw?url=" + encodeURIComponent(u); }, post: null }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  var inputEl = $("input");
+  var downloadBtn = $("downloadBtn");
+  var progressWrap = $("progressWrap");
+  var statusEl = $("status");
+  var manualLink = $("manualLink");
+  var checkBtn = $("checkBtn");
+  var themeBtn = $("themeBtn");
+  var updateBar = $("updateBar");
+  var updateText = $("updateText");
+  var updateBtn = $("updateBtn");
+  var rootEl = $("root");
+  var buildLabel = $("buildLabel");
+
+  var state = {
+    busy: false,
+    activeLink: null,
+    lastDownloadedLink: null,
+    checkingUpdate: false,
+    hasUpdate: false,
+    clipboardOk: false
+  };
+
+  function ExtractionError(message) {
+    this.message = message;
+    this.name = "ExtractionError";
+  }
+  ExtractionError.prototype = Object.create(Error.prototype);
+
+  // ---- Network helpers ----
+
+  async function fetchWithTimeout(url, options, ms) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, ms || 25000);
+    var opts = Object.assign({}, options || {}, { signal: ctrl.signal, redirect: "follow" });
+    try {
+      return await fetch(url, opts);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function getText(url) {
+    try {
+      var res = await fetchWithTimeout(url, { headers: { Accept: "text/html,application/xhtml+xml,application/json,*/*" } }, 15000);
+      return { status: res.status, body: await res.text() };
+    } catch (e) {
+      // CORS or network error: try proxies below.
+    }
+    var lastError = null;
+    for (var i = 0; i < PROXIES.length; i++) {
+      var proxy = PROXIES[i];
+      if (!proxy.get) continue;
+      try {
+        var pres = await fetchWithTimeout(proxy.get(url), {}, 25000);
+        var body = await pres.text();
+        if (pres.ok || PROXY_ERRORS.indexOf(pres.status) < 0) return { status: pres.status, body: body };
+        lastError = new Error(proxy.name + " HTTP " + pres.status);
+      } catch (pe) {
+        lastError = pe;
+      }
+    }
+    throw lastError || new Error("Network request failed.");
+  }
+
+  async function postText(url, body) {
+    var options = {
+      method: "POST",
+      headers: { "Content-Type": "application/json; charset=utf-8", Accept: "application/json" },
+      body: body
+    };
+    try {
+      var res = await fetchWithTimeout(url, options, 20000);
+      return { status: res.status, body: await res.text() };
+    } catch (e) {
+      // CORS or network error: try proxies below.
+    }
+    var lastError = null;
+    for (var i = 0; i < PROXIES.length; i++) {
+      var proxy = PROXIES[i];
+      if (!proxy.post) continue;
+      try {
+        var pres = await fetchWithTimeout(proxy.post(url), options, 25000);
+        var text = await pres.text();
+        if (pres.ok || PROXY_ERRORS.indexOf(pres.status) < 0) return { status: pres.status, body: text };
+        lastError = new Error(proxy.name + " HTTP " + pres.status);
+      } catch (pe) {
+        lastError = pe;
+      }
+    }
+    throw lastError || new Error("Network request failed.");
+  }
+
+  // ---- Link parsing (same patterns as the Android app) ----
+
+  var IG_LINK = /https?:\/\/(?:www\.)?instagram\.com\/(?:[A-Za-z0-9_.]+\/)?(?:reels?|p|tv)\/([A-Za-z0-9_-]+)/i;
+  var YOUTU_BE = /https?:\/\/(?:www\.)?youtu\.be\/([A-Za-z0-9_-]{11})/i;
+  var YOUTUBE_PATH = /https?:\/\/(?:(?:www|m)\.)?youtube\.com\/(?:shorts|live|embed|v)\/([A-Za-z0-9_-]{11})/i;
+  var YOUTUBE_WATCH = /https?:\/\/(?:(?:www|m)\.)?youtube\.com\/watch\?(?:[^\s]*?&)?v=([A-Za-z0-9_-]{11})/i;
+  var X_LINK = /https?:\/\/(?:(?:www|mobile)\.)?(?:twitter\.com|x\.com)\/[A-Za-z0-9_]{1,30}\/status(?:es)?\/(\d+)/i;
+
+  function findLink(text) {
+    if (!text) return null;
+    var s = String(text);
+    var patterns = [IG_LINK, YOUTU_BE, YOUTUBE_PATH, YOUTUBE_WATCH, X_LINK];
+    var best = null;
+    for (var i = 0; i < patterns.length; i++) {
+      var m = patterns[i].exec(s);
+      if (m && (best === null || m.index < best.index)) best = { index: m.index, value: m[0] };
+    }
+    return best ? best.value : null;
+  }
+
+  function youtubeId(link) {
+    var m = YOUTU_BE.exec(link);
+    if (m) return m[1];
+    m = YOUTUBE_PATH.exec(link);
+    if (m) return m[1];
+    m = YOUTUBE_WATCH.exec(link);
+    if (m) return m[1];
+    return null;
+  }
+
+  function shortCode(link) {
+    var m = IG_LINK.exec(link);
+    if (m) return m[1];
+    var yt = youtubeId(link);
+    if (yt) return yt;
+    m = X_LINK.exec(link);
+    return m ? m[1] : null;
+  }
+
+  // ---- Instagram ----
+
+  var IG_VIDEO_VERSIONS = /\\*"video_versions\\*"\s*:\s*\[\s*\{.*?\\*"url\\*"\s*:\s*\\*"(https?:.+?)\\*"/s;
+  var IG_VIDEO_URL_JSON = /\\*"video_url\\*"\s*:\s*\\*"(https?:.+?)\\*"/;
+  var IG_OG_VIDEO = /<meta[^>]+property=["']og:video(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i;
+  var IG_OG_VIDEO_REVERSED = /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video(?::secure_url)?["']/i;
+
+  function unescapeUrl(raw) {
+    return raw.replace(/\\+u0026/g, "&").replace(/\\+/g, "").replace(/&amp;/g, "&");
+  }
+
+  function findInstagramVideoUrl(html) {
+    var m = IG_VIDEO_VERSIONS.exec(html) || IG_VIDEO_URL_JSON.exec(html) || IG_OG_VIDEO.exec(html) || IG_OG_VIDEO_REVERSED.exec(html);
+    return m ? unescapeUrl(m[1]) : null;
+  }
+
+  async function resolveInstagram(link) {
+    var match = IG_LINK.exec(link);
+    if (!match) throw new ExtractionError("That doesn't look like an Instagram reel link.");
+    var code = match[1];
+    var candidates = [
+      "https://www.instagram.com/reel/" + code + "/embed/captioned/",
+      "https://www.instagram.com/p/" + code + "/embed/captioned/",
+      "https://www.instagram.com/reel/" + code + "/embed/",
+      "https://www.instagram.com/reel/" + code + "/"
+    ];
+    var notes = [];
+    var sawLogin = false;
+    for (var i = 0; i < candidates.length; i++) {
+      var page = candidates[i];
+      var result;
+      try {
+        result = await getText(page);
+      } catch (e) {
+        notes.push(page.split("instagram.com")[1] + ": " + (e && e.message ? e.message : "network error"));
+        continue;
+      }
+      var html = result.body || "";
+      var found = findInstagramVideoUrl(html);
+      if (found) return found;
+      var loginWall = html.toLowerCase().indexOf("accounts/login") >= 0 && html.length < 200000;
+      if (loginWall) sawLogin = true;
+      notes.push(page.split("instagram.com")[1] + ": HTTP " + result.status + ", " + Math.floor(html.length / 1024) + " KB" + (loginWall ? ", login page" : ""));
+    }
+    if (sawLogin) {
+      throw new ExtractionError("Login needed. Instagram wants a login for this reel, and the website cannot log in to Instagram.\nDetails: " + notes.join(" | "));
+    }
+    throw new ExtractionError("Couldn't find a video. The reel may be private or removed, or Instagram is blocking the request.\nDetails: " + notes.join(" | "));
+  }
+
+  // ---- X (Twitter): FxTwitter first, vxTwitter as backup ----
+
+  async function resolveX(tweetId) {
+    var notes = [];
+
+    try {
+      var answer = await getText("https://api.fxtwitter.com/status/" + tweetId);
+      if (answer.status === 200) {
+        var root = null;
+        try { root = JSON.parse(answer.body); } catch (e) { root = null; }
+        if (root) {
+          var code = root.code === undefined ? 200 : root.code;
+          if (code === 404) {
+            throw new ExtractionError("This X post was not found. It may be private or deleted.");
+          }
+          var media = root.tweet && root.tweet.media ? root.tweet.media : null;
+          var options = [];
+          var videos = media && Array.isArray(media.videos) ? media.videos : null;
+          if (videos) {
+            for (var i = 0; i < videos.length; i++) {
+              var v = videos[i];
+              var added = false;
+              var variants = v && Array.isArray(v.variants) ? v.variants : null;
+              if (variants) {
+                for (var j = 0; j < variants.length; j++) {
+                  var item = variants[j];
+                  var url = item && item.url ? item.url : "";
+                  var type = item && item.content_type ? item.content_type : "";
+                  if (!url || type.indexOf("video/mp4") < 0) continue;
+                  options.push({ url: url, bitrate: item.bitrate || 0 });
+                  added = true;
+                }
+              }
+              if (!added) {
+                var vurl = v && v.url ? v.url : "";
+                if (vurl.indexOf(".mp4") >= 0) options.push({ url: vurl, bitrate: (v && v.bitrate) || 0 });
+              }
+            }
+          }
+          if (options.length) {
+            options.sort(function (a, b) { return b.bitrate - a.bitrate; });
+            return options[0].url;
+          }
+          var photos = media && media.photos;
+          var hasPhotos = Array.isArray(photos) && photos.length > 0;
+          throw new ExtractionError(hasPhotos ? "This X post has photos only, not a video." : "This X post has no video. Only posts with a video can be saved.");
+        }
+        notes.push("FxTwitter: unexpected answer");
+      } else {
+        notes.push("FxTwitter HTTP " + answer.status);
+      }
+    } catch (e) {
+      if (e instanceof ExtractionError) throw e;
+      notes.push("FxTwitter: " + (e && e.message ? e.message : "failed"));
+    }
+
+    try {
+      var answer2 = await getText("https://api.vxtwitter.com/status/" + tweetId);
+      if (answer2.status === 200) {
+        var root2 = null;
+        try { root2 = JSON.parse(answer2.body); } catch (e2) { root2 = null; }
+        if (root2) {
+          var extended = root2.media_extended;
+          if (Array.isArray(extended)) {
+            for (var k = 0; k < extended.length; k++) {
+              var m = extended[k];
+              var mtype = m && m.type ? m.type : "";
+              var murl = m && m.url ? m.url : "";
+              if ((mtype === "video" || mtype === "gif") && murl.indexOf(".mp4") >= 0) return murl;
+            }
+          }
+          var urls = root2.mediaURLs;
+          if (Array.isArray(urls)) {
+            for (var u = 0; u < urls.length; u++) {
+              if (typeof urls[u] === "string" && urls[u].indexOf(".mp4") >= 0) return urls[u];
+            }
+          }
+          throw new ExtractionError("This X post has no video. Only posts with a video can be saved.");
+        }
+        notes.push("vxTwitter: unexpected answer");
+      } else {
+        notes.push("vxTwitter HTTP " + answer2.status);
+      }
+    } catch (e) {
+      if (e instanceof ExtractionError) throw e;
+      notes.push("vxTwitter: " + (e && e.message ? e.message : "failed"));
+    }
+
+    throw new ExtractionError("Couldn't get this X video. It may be private or deleted. Both public X sources failed.\nDetails: " + notes.join(" | "));
+  }
+
+  // ---- YouTube: the same public player clients the app uses ----
+
+  async function resolveYouTube(id) {
+    var clients = [
+      { name: "ANDROID", version: "19.09.37", key: "AIzaSyA8eiZmM1FaDVjRy-df2KTyQ_vz_yYM39w" },
+      { name: "WEB", version: "2.20240726.00.00", key: "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8" }
+    ];
+    var lastReason = null;
+    for (var c = 0; c < clients.length; c++) {
+      var clientInfo = clients[c];
+      var client = { clientName: clientInfo.name, clientVersion: clientInfo.version, hl: "en", gl: "US" };
+      if (clientInfo.name === "ANDROID") client.androidSdkVersion = 30;
+      var body = JSON.stringify({ context: { client: client }, videoId: id, contentCheckOk: true, racyCheckOk: true });
+      var url = "https://www.youtube.com/youtubei/v1/player?key=" + clientInfo.key + "&prettyPrint=false";
+      var answer;
+      try {
+        answer = await postText(url, body);
+      } catch (e) {
+        lastReason = e && e.message ? e.message : String(e);
+        continue;
+      }
+      if (answer.status < 200 || answer.status > 299) {
+        lastReason = "HTTP " + answer.status;
+        continue;
+      }
+      var root = null;
+      try { root = JSON.parse(answer.body); } catch (e) { root = null; }
+      if (!root) {
+        lastReason = "unexpected answer";
+        continue;
+      }
+      var reason = root.playabilityStatus && root.playabilityStatus.reason ? root.playabilityStatus.reason : "";
+      var formats = root.streamingData && root.streamingData.formats ? root.streamingData.formats : null;
+      if (Array.isArray(formats)) {
+        var bestUrl = null;
+        var bestScore = -1;
+        var anyMp4 = null;
+        for (var i = 0; i < formats.length; i++) {
+          var f = formats[i];
+          var furl = f && f.url ? f.url : "";
+          var mime = f && f.mimeType ? f.mimeType : "";
+          if (!furl || mime.indexOf("video/mp4") !== 0) continue;
+          if (anyMp4 === null) anyMp4 = furl;
+          if (mime.indexOf("avc1") < 0) continue;
+          var score = (f.height || 0) * 100000 + Math.floor((f.bitrate || 0) / 1000);
+          if (score > bestScore) { bestScore = score; bestUrl = furl; }
+        }
+        var chosen = bestUrl || anyMp4;
+        if (chosen) return chosen;
+      }
+      lastReason = reason && reason.trim() ? reason : "no video file in the answer";
+    }
+    throw new ExtractionError("Couldn't get this YouTube video. It may be private, age-restricted, or the link may be wrong." + (lastReason ? "\nDetails: " + lastReason : ""));
+  }
+
+  async function resolveVideoUrl(link) {
+    var yt = youtubeId(link);
+    if (yt) return resolveYouTube(yt);
+    var x = X_LINK.exec(link);
+    if (x) return resolveX(x[1]);
+    if (IG_LINK.test(link)) return resolveInstagram(link);
+    throw new ExtractionError("That link is not an Instagram, YouTube or X video link.");
+  }
+
+  // ---- Video file download ----
+
+  function contentTypeLooksVideo(res) {
+    var type = (res.headers.get("Content-Type") || "").toLowerCase();
+    return !(type.indexOf("text/html") >= 0 || type.indexOf("application/json") >= 0 || type.indexOf("text/plain") >= 0);
+  }
+
+  async function readBlobWithProgress(res, onProgress) {
+    var total = Number(res.headers.get("Content-Length") || 0);
+    if (!res.body || !res.body.getReader) {
+      var whole = await res.blob();
+      onProgress(whole.size, total || whole.size);
+      return whole;
+    }
+    var reader = res.body.getReader();
+    var chunks = [];
+    var got = 0;
+    var reported = 0;
+    while (true) {
+      var part = await reader.read();
+      if (part.done) break;
+      chunks.push(part.value);
+      got += part.value.length;
+      if (got - reported >= 256 * 1024) {
+        reported = got;
+        onProgress(got, total);
+      }
+    }
+    onProgress(got, total);
+    var blobType = res.headers.get("Content-Type") || "video/mp4";
+    return new Blob(chunks, { type: blobType });
+  }
+
+  async function fetchVideoBlob(videoUrl, onProgress) {
+    var errors = [];
+    try {
+      var res = await fetchWithTimeout(videoUrl, { headers: { Accept: "*/*" } }, 30000);
+      if (res.ok && contentTypeLooksVideo(res)) {
+        return await readBlobWithProgress(res, onProgress);
+      }
+      errors.push("direct HTTP " + res.status);
+    } catch (e) {
+      errors.push("direct blocked: " + (e && e.message ? e.message : "CORS"));
+    }
+    for (var i = 0; i < PROXIES.length; i++) {
+      var proxy = PROXIES[i];
+      if (!proxy.get) continue;
+      try {
+        var pres = await fetchWithTimeout(proxy.get(videoUrl), { headers: { Accept: "*/*" } }, 30000);
+        var len = Number(pres.headers.get("Content-Length") || 0);
+        if (pres.ok && contentTypeLooksVideo(pres) && (len === 0 || len <= PROXY_LIMIT)) {
+          var blob = await readBlobWithProgress(pres, onProgress);
+          if (blob.size > 0 && blob.size < PROXY_LIMIT) return blob;
+          errors.push(proxy.name + " size limit");
+        } else {
+          errors.push(proxy.name + " HTTP " + pres.status);
+        }
+      } catch (pe) {
+        errors.push(proxy.name + " failed");
+      }
+    }
+    var err = new Error(errors.join(" | "));
+    err.isDownloadBlocked = true;
+    throw err;
+  }
+
+  function saveBlob(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = fileName;
+    a.rel = "noopener";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  // ---- Screen helpers ----
+
+  function hideKeyboard() {
+    var el = document.activeElement;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) el.blur();
+  }
+
+  function setStatus(msg, error) {
+    var text = String(msg);
+    var changed = statusEl.textContent.slice(0, 8) !== text.slice(0, 8);
+    statusEl.textContent = text;
+    statusEl.classList.toggle("error", !!error);
+    if (changed) {
+      hideKeyboard();
+      statusEl.classList.remove("status-in");
+      void statusEl.offsetWidth;
+      statusEl.classList.add("status-in");
+    }
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    progressWrap.classList.toggle("hidden", !busy);
+    downloadBtn.disabled = busy;
+  }
+
+  // ---- Theme ----
+
+  function storedTheme() {
+    try { return localStorage.getItem(THEME_KEY); } catch (e) { return null; }
+  }
+
+  function isDark() {
+    var mode = storedTheme();
+    if (mode === "dark") return true;
+    if (mode === "light") return false;
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+
+  function applyTheme() {
+    var dark = isDark();
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    themeBtn.textContent = dark ? "Light mode" : "Dark mode";
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", dark ? "#0B1A24" : "#F3FAFE");
+  }
+
+  // ---- Updates ----
+
+  async function checkForUpdate(manual) {
+    if (manual) setStatus("Checking for updates…");
+    if (state.checkingUpdate) return;
+    state.checkingUpdate = true;
+    try {
+      var url = "https://raw.githubusercontent.com/" + REPO + "/" + BRANCH + "/docs/index.html?t=" + Date.now();
+      var res = await fetchWithTimeout(url, { cache: "no-store" }, 20000);
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      var text = await res.text();
+      var m = /const SITE_ID = "([^"]+)"/.exec(text);
+      var available = !!(m && m[1] !== SITE_ID);
+      state.hasUpdate = available;
+      if (available) {
+        updateText.textContent = "Update available";
+        updateBtn.textContent = "Reload";
+        updateBtn.disabled = false;
+        updateBar.classList.remove("hidden");
+        if (manual) setStatus("A new version is available. Tap Reload at the top.");
+      } else if (manual) {
+        setStatus("You're on the latest version (web build " + WEB_BUILD + ").");
+      }
+    } catch (e) {
+      if (manual) setStatus("Couldn't check for updates: " + (e && e.message ? e.message : "network error"), true);
+    } finally {
+      state.checkingUpdate = false;
+    }
+  }
+
+  // ---- Download flow ----
+
+  function startDownload() {
+    hideKeyboard();
+    if (state.busy) return;
+    var link = findLink(inputEl.value);
+    if (!link) {
+      setStatus("Enter a valid Instagram, YouTube or X video link.", true);
+      return;
+    }
+    runDownload(link);
+  }
+
+  async function runDownload(link) {
+    state.activeLink = link;
+    setBusy(true);
+    setStatus("Finding video…");
+    manualLink.classList.add("hidden");
+    try {
+      var videoUrl = await resolveVideoUrl(link);
+      var code = shortCode(link) || String(Date.now());
+      var fileName = "reel_" + code + "_" + Math.floor(Date.now() / 1000) + ".mp4";
+      setStatus("Preparing download…");
+      var blob;
+      try {
+        blob = await fetchVideoBlob(videoUrl, function (got, total) {
+          if (total > 0) setStatus("Downloading… " + Math.floor(got * 100 / total) + "%");
+          else setStatus("Downloading… " + Math.floor(got / 1024) + " KB");
+        });
+      } catch (dlErr) {
+        manualLink.href = videoUrl;
+        manualLink.classList.remove("hidden");
+        setStatus("The browser could not save the file directly.\nTap the button below, then use your browser menu to save the video.");
+        return;
+      }
+      saveBlob(blob, fileName);
+      state.lastDownloadedLink = state.activeLink;
+      state.activeLink = null;
+      inputEl.value = "";
+      setStatus("Saved " + fileName + "\nDownloads · " + Math.max(1, Math.round(blob.size / 1024)) + " KB");
+    } catch (e) {
+      setStatus(e && e.message ? e.message : "Something went wrong.", true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // ---- Clipboard auto-paste ----
+
+  async function autoPasteFromClipboard() {
+    if (state.busy) return;
+    if (!navigator.clipboard || !navigator.clipboard.readText) return;
+    if (document.visibilityState !== "visible") return;
+    try {
+      var text = await navigator.clipboard.readText();
+      state.clipboardOk = true;
+      var link = findLink(text);
+      if (!link) return;
+      if (link === state.lastDownloadedLink) return;
+      var current = inputEl.value.trim();
+      if (current === link) return;
+      // Fill an empty box, or replace an old link. Keep text the user typed by hand.
+      if (current === "" || findLink(current) !== null) inputEl.value = link;
+    } catch (e) {
+      // The browser needs a tap before it allows reading the clipboard.
+    }
+  }
+
+  function clipboardGesture() {
+    if (state.clipboardOk) {
+      window.removeEventListener("pointerdown", clipboardGesture, true);
+      window.removeEventListener("keydown", clipboardGesture, true);
+      return;
+    }
+    autoPasteFromClipboard();
+  }
+
+  // ---- Keyboard: keep the Download button just above the keyboard ----
+
+  function viewportHeight() {
+    return (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+  }
+
+  var lastViewportHeight = 0;
+
+  function followViewport() {
+    var h = viewportHeight();
+    if (h === lastViewportHeight) return;
+    var shrank = h < lastViewportHeight;
+    lastViewportHeight = h;
+    if (shrank) {
+      setTimeout(function () {
+        var rect = downloadBtn.getBoundingClientRect();
+        var limit = viewportHeight() - 12;
+        if (rect.bottom > limit) window.scrollBy({ top: rect.bottom - limit, behavior: "smooth" });
+      }, 80);
+    } else if (window.scrollY !== 0) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  // ---- Press animation for buttons ----
+
+  function pressable(el) {
+    var down = function () { el.classList.add("pressed"); };
+    var up = function () { el.classList.remove("pressed"); };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointerleave", up);
+    el.addEventListener("pointercancel", up);
+    el.addEventListener("blur", up);
+  }
+
+  function playEnter() {
+    var index = 0;
+    Array.prototype.forEach.call(rootEl.children, function (child) {
+      if (child.classList.contains("hidden")) return;
+      child.style.setProperty("--i", String(index));
+      child.classList.add("enter");
+      index++;
+    });
+  }
+
+  // ---- Events ----
+
+  downloadBtn.addEventListener("click", startDownload);
+  checkBtn.addEventListener("click", function () { checkForUpdate(true); });
+  themeBtn.addEventListener("click", function () {
+    try { localStorage.setItem(THEME_KEY, isDark() ? "light" : "dark"); } catch (e) {}
+    applyTheme();
+  });
+  updateBtn.addEventListener("click", function () {
+    if (state.hasUpdate) window.location.reload();
+    else checkForUpdate(true);
+  });
+  inputEl.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      startDownload();
+    }
+  });
+  inputEl.addEventListener("focus", function () {
+    setTimeout(function () {
+      var limit = viewportHeight() - 12;
+      var rect = downloadBtn.getBoundingClientRect();
+      if (rect.bottom > limit) window.scrollBy({ top: rect.bottom - limit, behavior: "smooth" });
+    }, 320);
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".btn"), pressable);
+
+  window.addEventListener("pointerdown", clipboardGesture, true);
+  window.addEventListener("keydown", clipboardGesture, true);
+  window.addEventListener("focus", function () { autoPasteFromClipboard(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") autoPasteFromClipboard();
+  });
+
+  window.addEventListener("resize", followViewport);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", followViewport);
+  lastViewportHeight = viewportHeight();
+
+  if (window.matchMedia) {
+    var mq = window.matchMedia("(prefers-color-scheme: dark)");
+    var onScheme = function () { if (!storedTheme()) applyTheme(); };
+    if (mq.addEventListener) mq.addEventListener("change", onScheme);
+    else if (mq.addListener) mq.addListener(onScheme);
+  }
+
+  // ---- Start ----
+
+  applyTheme();
+  buildLabel.textContent = "Web version · Build " + WEB_BUILD;
+
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var shared = params.get("url") || params.get("text");
+    if (shared) {
+      var sharedLink = findLink(shared);
+      if (sharedLink) inputEl.value = sharedLink;
+    }
+  } catch (e) {}
+
+  playEnter();
+  autoPasteFromClipboard();
+  checkForUpdate(false);
+  setInterval(function () {
+    if (document.visibilityState === "visible") checkForUpdate(false);
+  }, 30000);
+})();
+</script>
+</body>
+</html>
