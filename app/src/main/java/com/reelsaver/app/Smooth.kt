@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
@@ -89,7 +90,7 @@ object Smooth {
             cornerRadius = radius
             setColor(fill)
         }
-        val content = LayerDrawable(arrayOf(edge, face)).apply {
+        val content = LayerDrawable(arrayOf<Drawable>(edge, face)).apply {
             setLayerInset(1, 0, 0, 0, depth)
         }
         val mask = GradientDrawable().apply {
@@ -120,7 +121,7 @@ object Smooth {
             setColor(fill)
             setStroke(strokeWidth, stroke)
         }
-        return LayerDrawable(arrayOf(base, face)).apply {
+        return LayerDrawable(arrayOf<Drawable>(base, face)).apply {
             setLayerInset(1, 0, 0, 0, depth)
         }
     }
