@@ -9,7 +9,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.provider.Settings
+import
+android.provider.Settings
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -20,7 +21,8 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
-import android.text.InputType
+import
+android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -32,44 +34,45 @@ import android.widget.TextView
 import kotlin.concurrent.thread
 
 /**
- * One screen, one job: turn an Instagram, YouTube or X video link into a video in the phone's
+* One screen, one job: turn an Instagram, YouTube or X video link into a video in the phone's
  * "Reels" folder (searched for on the phone, or Movies/Reels when no such folder exists).
  * Works by pasting a link, or via the phone's Share menu.
  */
 class MainActivity : Activity() {
 
     private lateinit var input: EditText
-    private lateinit var status: TextView
+private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var downloadBtn: Button
 
     private var pendingLink: String? = null
+    private var activeLink: String? = null
+    private var lastDownloadedLink: String? = null
     private var awaitingStorageAccess = false
     private var loginDialog: LoginDialog? = null
 
     private companion object {
-        const val UPDATE_INTERVAL_MS = 30_000L
+const val UPDATE_INTERVAL_MS = 30_000L
     }
     private lateinit var updateBar: LinearLayout
     private lateinit var updateText: TextView
     private lateinit var updateBtn: Button
     private var updateDownloadId = -1L
     private var availableUpdate: Updater.Update? = null
-
-    private val updateReceiver = object : BroadcastReceiver() {
+private val updateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             if (id != -1L && id == updateDownloadId) installDownloadedApk(id)
         }
     }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
+override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Smooth.requestHighRefreshRate(this)
         buildUi()
         Theme.applyBars(this, Theme.isDark(this))
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
-        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
+        if
+(Build.VERSION.SDK_INT >= 33) registerReceiver(updateReceiver, filter, Context.RECEIVER_EXPORTED)
         else registerReceiver(updateReceiver, filter)
         handleIntent(intent)
         autoPasteFromClipboard()
@@ -77,8 +80,7 @@ class MainActivity : Activity() {
     private var checkingUpdate = false
     private var updateDownloading = false
     private val updateHandler = Handler(Looper.getMainLooper())
-
-    /** Checks for a newer build now and again every [UPDATE_INTERVAL_MS] while the app is on screen. */
+/** Checks for a newer build now and again every [UPDATE_INTERVAL_MS] while the app is on screen. */
     private val updateTicker = object : Runnable {
         override fun run() {
             checkForUpdate()
@@ -87,14 +89,14 @@ class MainActivity : Activity() {
     }
 
     override fun onResume() {
-        super.onResume()
+super.onResume()
         if (awaitingStorageAccess) {
             awaitingStorageAccess = false
             val link = pendingLink
             pendingLink = null
             if (link != null) {
                 if (Downloads.hasStorageAccess(this)) runDownload(link)
-                else setStatus("Storage access is needed to find your Reels folder and save the video.", error = true)
+else setStatus("Storage access is needed to find your Reels folder and save the video.", error = true)
             }
         }
         autoPasteFromClipboard()
@@ -103,7 +105,7 @@ class MainActivity : Activity() {
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
+super.onWindowFocusChanged(hasFocus)
         // Android lets an app read the clipboard only while its window has focus.
         if (hasFocus) autoPasteFromClipboard()
     }
@@ -114,7 +116,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        updateHandler.removeCallbacks(updateTicker)
+updateHandler.removeCallbacks(updateTicker)
         loginDialog?.dismiss()
         loginDialog = null
         unregisterReceiver(updateReceiver)
@@ -125,7 +127,7 @@ class MainActivity : Activity() {
 
     private fun currentVersionCode(): Int {
         val pi = packageManager.getPackageInfo(packageName, 0)
-        return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt()
+return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt()
         else @Suppress("DEPRECATION") pi.versionCode
     }
 
@@ -134,7 +136,7 @@ class MainActivity : Activity() {
         if (checkingUpdate) return
         checkingUpdate = true
         thread {
-            var failure: String? = null
+var failure: String? = null
             val update = try {
                 Updater.check(currentVersionCode())
             } catch (e: Exception) {
@@ -143,18 +145,19 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 checkingUpdate = false
-                if (isFinishing || isDestroyed) return@runOnUiThread
+if (isFinishing || isDestroyed) return@runOnUiThread
                 if (update != null) {
                     availableUpdate = update
                     updateText.text = "Update available (build ${update.build})"
                     if (!updateDownloading) {
                         updateBtn.text = "Install"
-                        updateBtn.isEnabled = true
+updateBtn.isEnabled = true
                     }
                     updateBar.visibility = View.VISIBLE
                     if (manual) setStatus("Build ${update.build} is available. Tap Install at the top.")
                 } else if (manual) {
-                    if (failure != null) setStatus("Couldn't check for updates: $failure", error = true)
+                    if (failure
+!= null) setStatus("Couldn't check for updates: $failure", error = true)
                     else setStatus("You're on the latest version (build ${currentVersionCode()}).")
                 }
             }
@@ -163,11 +166,12 @@ class MainActivity : Activity() {
 
     private fun startUpdate() {
         val update = availableUpdate ?: return
-        // Android needs a one-time permission for this app to install APKs.
+// Android needs a one-time permission for this app to install APKs.
         if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
             setStatus("Allow Icebox to install updates, then tap Install again.")
             startActivity(
-                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+Uri.parse("package:$packageName"))
             )
             return
         }
@@ -177,11 +181,12 @@ class MainActivity : Activity() {
         val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val request =
             DownloadManager.Request(Uri.parse(update.apkUrl))
-                .setTitle("Icebox update")
+.setTitle("Icebox update")
                 .setMimeType("application/vnd.android.package-archive")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "Icebox-update.apk")
-        updateDownloadId = dm.enqueue(request)
+        updateDownloadId =
+dm.enqueue(request)
     }
 
     private fun installDownloadedApk(id: Long) {
@@ -191,7 +196,7 @@ class MainActivity : Activity() {
         if (uri == null) {
             updateBtn.isEnabled = true
             updateBtn.text = "Retry"
-            setStatus("Update download failed.", error = true)
+setStatus("Update download failed.", error = true)
             return
         }
         startActivity(
@@ -199,7 +204,7 @@ class MainActivity : Activity() {
                 .setDataAndType(uri, "application/vnd.android.package-archive")
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        updateBtn.isEnabled = true
+updateBtn.isEnabled = true
         updateBtn.text = "Install"
     }
 
@@ -211,14 +216,14 @@ class MainActivity : Activity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND) {
-            val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
+val shared = intent.getStringExtra(Intent.EXTRA_TEXT)
             val link = MediaExtractor.findLink(shared)
             if (link != null) {
                 input.setText(link)
                 startDownload()
             } else {
                 setStatus("No Instagram, YouTube or X video link found in what you shared.", error = true)
-            }
+}
         }
     }
 
@@ -231,14 +236,14 @@ class MainActivity : Activity() {
         val gap = dp(12)
         val edge = dp(20)
         val buttonHeight = dp(48)
-        val radius = dp(10).toFloat()
+val radius = dp(10).toFloat()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             // Keeps the whole block in the middle of the screen, not at the top.
             gravity = Gravity.CENTER_VERTICAL
             setPadding(edge, edge, edge, edge)
-            setBackgroundColor(Theme.background(dark))
+setBackgroundColor(Theme.background(dark))
         }
 
         fun styleSecondary(button: Button) {
@@ -247,15 +252,14 @@ class MainActivity : Activity() {
             button.setTextColor(Theme.textPrimary(dark))
             button.background = Smooth.ripple(Theme.secondaryButton(dark), radius, Theme.rippleOnSecondary(dark))
         }
-
-        fun fullWidthRowMargin(top: Int = gap) = LinearLayout.LayoutParams(-1, -2).apply {
+fun fullWidthRowMargin(top: Int = gap) = LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = top
         }
 
         // Each button in a row has the same height and the same gap to its neighbour.
         fun addRow(children: List<View>) {
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
+orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
             children.forEachIndexed { index, child ->
@@ -263,7 +267,7 @@ class MainActivity : Activity() {
                 if (index > 0) lp.leftMargin = gap
                 row.addView(child, lp)
             }
-            root.addView(row, fullWidthRowMargin())
+root.addView(row, fullWidthRowMargin())
         }
 
         updateText = TextView(this).apply {
@@ -274,7 +278,7 @@ class MainActivity : Activity() {
             text = "Install"
             styleSecondary(this)
             setOnClickListener { startUpdate() }
-        }
+}
         updateBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -282,21 +286,20 @@ class MainActivity : Activity() {
             setPadding(gap, dp(8), dp(8), dp(8))
             background = GradientDrawable().apply {
                 cornerRadius = radius
-                setColor(Theme.updateBarBackground(dark))
+setColor(Theme.updateBarBackground(dark))
             }
             addView(updateText, LinearLayout.LayoutParams(0, -2, 1f))
             addView(updateBtn, LinearLayout.LayoutParams(-2, dp(44)).apply { leftMargin = gap })
         }
         root.addView(updateBar, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = gap })
-
-        root.addView(TextView(this).apply {
+root.addView(TextView(this).apply {
             text = "Icebox"
             textSize = 28f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Theme.textPrimary(dark))
         })
         root.addView(TextView(this).apply {
-            text = "Paste a public Instagram, YouTube or X link, or share a video link to this app."
+text = "Paste a public Instagram, YouTube or X link, or share a video link to this app."
             textSize = 15f
             setTextColor(Theme.textSecondary(dark))
             setPadding(0, dp(6), 0, dp(16))
@@ -304,14 +307,14 @@ class MainActivity : Activity() {
 
         input = EditText(this).apply {
             hint = "Paste an Instagram, YouTube or X link"
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
+inputType = InputType.TYPE_TEXT_VARIATION_URI
             setSingleLine(true)
             textSize = 15f
             setTextColor(Theme.textPrimary(dark))
             setHintTextColor(Theme.inputHint(dark))
             setPadding(dp(14), dp(12), dp(14), dp(12))
             background = GradientDrawable().apply {
-                cornerRadius = radius
+cornerRadius = radius
                 setColor(Theme.inputBackground(dark))
                 setStroke(dp(1), Theme.inputStroke(dark))
             }
@@ -321,14 +324,14 @@ class MainActivity : Activity() {
         val pasteBtn = Button(this).apply {
             text = "Paste"
             styleSecondary(this)
-            setOnClickListener { pasteFromClipboard() }
+setOnClickListener { pasteFromClipboard() }
         }
         downloadBtn = Button(this).apply {
             text = "Download"
             styleSecondary(this)
             setTextColor(Theme.onDownloadButton())
             background = Smooth.ripple(Theme.downloadButton(dark), radius, Theme.rippleOnDownload())
-            setOnClickListener { startDownload() }
+setOnClickListener { startDownload() }
         }
         addRow(listOf(pasteBtn, downloadBtn))
 
@@ -336,7 +339,7 @@ class MainActivity : Activity() {
             visibility = View.GONE
             indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.accent())
         }
-        root.addView(progress, LinearLayout.LayoutParams(-2, -2).apply {
+root.addView(progress, LinearLayout.LayoutParams(-2, -2).apply {
             topMargin = gap; gravity = Gravity.CENTER_HORIZONTAL
         })
 
@@ -345,8 +348,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(16), 0, 0)
         }
         root.addView(status, LinearLayout.LayoutParams(-1, -2))
-
-        val checkBtn = Button(this).apply {
+val checkBtn = Button(this).apply {
             text = "Check for updates"
             styleSecondary(this)
             setOnClickListener { checkForUpdate(manual = true) }
@@ -354,13 +356,14 @@ class MainActivity : Activity() {
         val themeBtn = Button(this).apply {
             text = if (dark) "Light mode" else "Dark mode"
             styleSecondary(this)
-            setOnClickListener { Theme.toggle(this@MainActivity) }
+setOnClickListener { Theme.toggle(this@MainActivity) }
         }
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(checkBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f))
-            addView(themeBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f).apply { leftMargin = gap })
+            addView(themeBtn,
+LinearLayout.LayoutParams(0, buttonHeight, 1f).apply { leftMargin = gap })
         }, fullWidthRowMargin(top = dp(16)))
 
         root.addView(TextView(this).apply {
@@ -368,7 +371,7 @@ class MainActivity : Activity() {
             textSize = 12f
             gravity = Gravity.CENTER_HORIZONTAL
             setTextColor(Theme.textMuted(dark))
-            setPadding(0, gap, 0, 0)
+setPadding(0, gap, 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
 
         root.addView(TextView(this).apply {
@@ -376,7 +379,7 @@ class MainActivity : Activity() {
                 "Private videos won't work."
             textSize = 12f
             gravity = Gravity.CENTER_HORIZONTAL
-            setTextColor(Theme.textMuted(dark))
+setTextColor(Theme.textMuted(dark))
             setPadding(0, gap, 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
 
@@ -387,12 +390,13 @@ class MainActivity : Activity() {
         Smooth.pressable(updateBtn)
 
         setContentView(root)
-        Smooth.enter(root)
+Smooth.enter(root)
         // From here on, anything that appears or disappears (update banner, spinner) glides instead of jumping.
         root.layoutTransition = LayoutTransition().apply {
             enableTransitionType(LayoutTransition.CHANGING)
             setDuration(280)
-            setInterpolator(LayoutTransition.CHANGING, Smooth.emphasized)
+            setInterpolator(LayoutTransition.CHANGING,
+Smooth.emphasized)
         }
     }
 
@@ -401,14 +405,16 @@ class MainActivity : Activity() {
         if (!::input.isInitialized) return
         val text = try {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
         } catch (e: Exception) {
             null
         }
         val link = MediaExtractor.findLink(text) ?: return
+        if (link == lastDownloadedLink) return
         val current = input.text.toString().trim()
         if (current == link) return
-        // Fill an empty box, or replace an old link. Keep text the user typed by hand.
+        // Fill an empty box, or replace an old link.
+Keep text the user typed by hand.
         if (current.isEmpty() || MediaExtractor.findLink(current) != null) {
             input.setText(link)
             input.setSelection(link.length)
@@ -417,7 +423,8 @@ class MainActivity : Activity() {
 
     private fun pasteFromClipboard() {
         val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
+        val text =
+cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
         if (text.isNullOrBlank()) {
             setStatus("Clipboard is empty.", error = true)
         } else {
@@ -427,14 +434,14 @@ class MainActivity : Activity() {
 
     private fun startDownload() {
         hideKeyboard()
-        if (loginDialog != null) return
+if (loginDialog != null) return
         val link = MediaExtractor.findLink(input.text.toString())
         if (link == null) {
             setStatus("Enter a valid Instagram, YouTube or X video link.", error = true)
             return
         }
         // The app must be able to search the phone and write into the user's Reels folder.
-        if (!Downloads.hasStorageAccess(this)) {
+if (!Downloads.hasStorageAccess(this)) {
             pendingLink = link
             requestStorageAccess()
             return
@@ -444,48 +451,49 @@ class MainActivity : Activity() {
 
     private fun requestStorageAccess() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            setStatus("Allow \"All files access\" so the app can find and save to your Reels folder.")
+setStatus("Allow \"All files access\" so the app can find and save to your Reels folder.")
             awaitingStorageAccess = true
             try {
                 startActivity(
                     Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
                 )
-            } catch (e: Exception) {
+} catch (e: Exception) {
                 startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
             }
         } else {
             requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
         }
     }
-
-    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
+override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(code, perms, results)
         val link = pendingLink
         pendingLink = null
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED && link != null) {
             runDownload(link)
-        } else {
+} else {
             setStatus("Storage permission is needed to find your Reels folder and save the video.", error = true)
         }
     }
 
     private fun runDownload(link: String) {
+        activeLink = link
         setBusy(true)
         setStatus("Finding video…")
         thread {
             try {
-                // Try in the background first. No login screen is shown when this works.
+                // Try in the background first.
+No login screen is shown when this works.
                 val videoUrl = MediaExtractor.resolveVideoUrl(link)
                 val code = MediaExtractor.shortCode(link) ?: System.currentTimeMillis().toString()
                 runOnUiThread { saveVideo(videoUrl, code) }
             } catch (e: ReelExtractor.ExtractionException) {
-                // The site needs a login. Show the login page in a small pop-up window.
+// The site needs a login. Show the login page in a small pop-up window.
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
                     setStatus("Login needed. Opening the site in a pop-up…")
                     showLoginDialog(link)
                 }
-            } catch (e: Exception) {
+} catch (e: Exception) {
                 runOnUiThread {
                     setStatus(e.message ?: "Something went wrong.", error = true)
                     setBusy(false)
@@ -495,7 +503,7 @@ class MainActivity : Activity() {
     }
 
     /** Shows the site's login page in a rounded pop-up. The download starts when the video is found. */
-    private fun showLoginDialog(link: String) {
+private fun showLoginDialog(link: String) {
         loginDialog?.dismiss()
         val dialog = LoginDialog(
             this,
@@ -503,7 +511,7 @@ class MainActivity : Activity() {
             onFound = { videoUrl, code, audioUrl ->
                 loginDialog = null
                 setStatus("Video found. Starting download…")
-                saveVideo(videoUrl, code, audioUrl)
+saveVideo(videoUrl, code, audioUrl)
             },
             onCancel = {
                 loginDialog = null
@@ -514,42 +522,45 @@ class MainActivity : Activity() {
         loginDialog = dialog
         dialog.show()
     }
-
-    /** Searches the phone for the user's Reels folder, then downloads the video into it. */
+/** Searches the phone for the user's Reels folder, then downloads the video into it. */
     private fun saveVideo(videoUrl: String, code: String, audioUrl: String? = null) {
         val ui = Handler(Looper.getMainLooper())
         setBusy(true)
         setStatus("Looking for your Reels folder…")
         thread {
             try {
-                val destination = Downloads.findReelsFolder(this) ?: Downloads.defaultDestination()
+val destination = Downloads.findReelsFolder(this) ?: Downloads.defaultDestination()
                 val fileName = Downloads.fileNameFor(code)
                 val progress: (Long, Long) -> Unit = { got, total ->
                     ui.post {
-                        setStatus(if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB")
+setStatus(if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB")
                     }
                 }
                 val result = if (audioUrl != null) {
                     Downloads.downloadAndMux(videoUrl, audioUrl, destination.folder, fileName, progress)
-                } else {
+} else {
                     Downloads.Saved(Downloads.download(videoUrl, destination.folder, fileName, progress), null)
                 }
                 // Open the file to make sure it is a real video before saying it was saved.
                 val info = Downloads.verifyVideo(result.file)
-                Downloads.scan(this, result.file)
+Downloads.scan(this, result.file)
                 ui.post {
                     setBusy(false)
+                    lastDownloadedLink = activeLink
+                    activeLink = null
+                    input.setText("")
                     val secs = info.durationMs / 1000
                     val length = "%d:%02d".format(secs / 60, secs % 60)
                     val where = result.file.parentFile?.absolutePath ?: destination.label
-                    val noSound = result.note ?: if (!info.hasAudio) "This copy has no sound." else null
+                    val noSound = result.note
+?: if (!info.hasAudio) "This copy has no sound." else null
                     setStatus(
                         "Saved ${result.file.name}\n$where · $length · ${result.file.length() / 1024} KB" +
                             (noSound?.let { "\n$it" } ?: "")
                     )
                 }
             } catch (e: Exception) {
-                ui.post {
+ui.post {
                     setBusy(false)
                     setStatus(e.message ?: "Something went wrong.", error = true)
                 }
@@ -561,14 +572,13 @@ class MainActivity : Activity() {
         progress.visibility = if (busy) View.VISIBLE else View.GONE
         downloadBtn.isEnabled = !busy
     }
-
-    /** Closes the on-screen keyboard and takes focus away from the link box. */
+/** Closes the on-screen keyboard and takes focus away from the link box. */
     private fun hideKeyboard() {
         try {
             val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
             val target = currentFocus ?: input
             imm.hideSoftInputFromWindow(target.windowToken, 0)
-        } catch (e: Exception) {
+} catch (e: Exception) {
             // The keyboard may already be closed.
         }
         input.clearFocus()
@@ -577,14 +587,15 @@ class MainActivity : Activity() {
 
     private fun setStatus(msg: String, error: Boolean = false) {
         // Only animate when the message really changes, not on every progress tick ("Downloading… 41%").
-        val changed = status.text.take(8) != msg.take(8)
+val changed = status.text.take(8) != msg.take(8)
         status.text = msg
         val dark = Theme.isDark(this)
         status.setTextColor(if (error) Theme.errorText(dark) else Theme.statusText(dark))
         if (changed) {
             hideKeyboard()
             status.alpha = 0f
-            status.translationY = resources.displayMetrics.density * 8
+            status.translationY =
+resources.displayMetrics.density * 8
             status.animate().alpha(1f).translationY(0f).setDuration(240)
                 .setInterpolator(Smooth.emphasized).start()
         }
