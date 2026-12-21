@@ -1,11 +1,12 @@
 package com.reelsaver.app
 
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
-import android.app.Activity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -61,14 +62,35 @@ object Smooth {
         }
     }
 
+    /** Darkens a colour so the lower edge of a raised surface reads as its shaded side. */
+    private fun shade(color: Int, factor: Float): Int {
+        val r = (Color.red(color) * factor).toInt().coerceIn(0, 255)
+        val g = (Color.green(color) * factor).toInt().coerceIn(0, 255)
+        val b = (Color.blue(color) * factor).toInt().coerceIn(0, 255)
+        return Color.argb(Color.alpha(color), r, g, b)
+    }
+
     /**
-     * A rounded button background that shows a ripple spreading from the finger.
-     * The ripple is clipped to the same rounded shape, so it never spills over the corners.
+     * A rounded 3D button background. A darker copy of the colour sits under the face as the
+     * bottom edge, so the button looks raised. A ripple spreads from the finger, clipped to the
+     * same rounded shape, so it never spills over the corners.
      */
-    fun ripple(fill: Int, radius: Float, rippleColor: Int): RippleDrawable {
-        val content = GradientDrawable().apply {
+    fun ripple(
+        fill: Int,
+        radius: Float,
+        rippleColor: Int,
+        depth: Int = (radius * 0.42f).toInt()
+    ): RippleDrawable {
+        val edge = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(shade(fill, 0.72f))
+        }
+        val face = GradientDrawable().apply {
             cornerRadius = radius
             setColor(fill)
+        }
+        val content = LayerDrawable(arrayOf(edge, face)).apply {
+            setLayerInset(1, 0, 0, 0, depth)
         }
         val mask = GradientDrawable().apply {
             cornerRadius = radius
@@ -77,16 +99,68 @@ object Smooth {
         return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
-    /** Buttons shrink slightly while pressed and spring back when released. */
+    /**
+     * A rounded 3D text box background: a face with a stroke above a darker bottom edge.
+     * Pair it with view.elevation to add the soft drop shadow under the box.
+     */
+    fun raisedBox(
+        fill: Int,
+        edge: Int,
+        stroke: Int,
+        strokeWidth: Int,
+        radius: Float,
+        depth: Int
+    ): LayerDrawable {
+        val base = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(edge)
+        }
+        val face = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(fill)
+            setStroke(strokeWidth, stroke)
+        }
+        return LayerDrawable(arrayOf(base, face)).apply {
+            setLayerInset(1, 0, 0, 0, depth)
+        }
+    }
+
+    /**
+     * Buttons shrink and sink onto their 3D edge while pressed, then spring back when released.
+     * The shadow gets smaller while pressed, which makes the button look pushed down.
+     */
     @SuppressLint("ClickableViewAccessibility")
-    fun pressable(view: View) {
+    fun pressable(view: View, depthPx: Int = 0) {
+        if (depthPx > 0) {
+            // Keep the label centred on the raised face, not on the whole button.
+            view.setPadding(
+                view.paddingLeft,
+                view.paddingTop,
+                view.paddingRight,
+                view.paddingBottom + depthPx
+            )
+            view.elevation = depthPx * 1.5f
+        }
         view.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN ->
-                    v.animate().scaleX(0.96f).scaleY(0.96f).setDuration(90).setInterpolator(emphasized).start()
+                    v.animate()
+                        .scaleX(0.97f)
+                        .scaleY(0.97f)
+                        .translationY(depthPx.toFloat())
+                        .translationZ(-depthPx * 0.8f)
+                        .setDuration(90)
+                        .setInterpolator(emphasized)
+                        .start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(260)
-                        .setInterpolator(OvershootInterpolator(2.5f)).start()
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .translationY(0f)
+                        .translationZ(0f)
+                        .setDuration(260)
+                        .setInterpolator(OvershootInterpolator(2.5f))
+                        .start()
             }
             false // let the normal click still happen
         }

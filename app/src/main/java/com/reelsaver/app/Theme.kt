@@ -40,6 +40,10 @@ object Theme {
     fun background(dark: Boolean) = Color.parseColor(if (dark) "#0B1A24" else "#F3FAFE")
     fun inputBackground(dark: Boolean) = Color.parseColor(if (dark) "#112A3A" else "#FFFFFF")
     fun inputStroke(dark: Boolean) = if (dark) Color.parseColor("#2F5873") else ICE
+
+    // The darker lower edge of the link box gives it depth.
+    fun inputEdge(dark: Boolean) = Color.parseColor(if (dark) "#0A1E2B" else "#B9D7EA")
+
     fun webBarBackground(dark: Boolean) = Color.parseColor(if (dark) "#112A3A" else "#DDF1FD")
 
     // Text: tinted toward Ice-blue so greys don't fight the palette.

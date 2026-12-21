@@ -1,16 +1,15 @@
 package com.reelsaver.app
 
 import android.Manifest
+import android.animation.LayoutTransition
 import android.app.Activity
 import android.app.DownloadManager
-import android.animation.LayoutTransition
 import android.content.BroadcastReceiver
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -246,6 +245,8 @@ class MainActivity : Activity() {
         val edge = dp(20)
         val buttonHeight = dp(48)
         val radius = dp(10).toFloat()
+        // Height of the dark lower edge that makes buttons and the link box look 3D.
+        val depth = dp(4)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -253,13 +254,17 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(edge, edge, edge, edge)
             setBackgroundColor(Theme.background(dark))
+            // Let the drop shadows draw outside the child bounds.
+            clipChildren = false
+            clipToPadding = false
         }
 
         fun styleSecondary(button: Button) {
             button.isAllCaps = false
             button.textSize = 14f
             button.setTextColor(Theme.textPrimary(dark))
-            button.background = Smooth.ripple(Theme.secondaryButton(dark), radius, Theme.rippleOnSecondary(dark))
+            button.background =
+                Smooth.ripple(Theme.secondaryButton(dark), radius, Theme.rippleOnSecondary(dark), depth)
         }
 
         fun fullWidthRowMargin(top: Int = gap) = LinearLayout.LayoutParams(-1, -2).apply {
@@ -271,6 +276,8 @@ class MainActivity : Activity() {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                clipToPadding = false
             }
             children.forEachIndexed { index, child ->
                 val lp = LinearLayout.LayoutParams(0, buttonHeight, 1f)
@@ -323,28 +330,28 @@ class MainActivity : Activity() {
             textSize = 15f
             setTextColor(Theme.textPrimary(dark))
             setHintTextColor(Theme.inputHint(dark))
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(Theme.inputBackground(dark))
-                setStroke(dp(1), Theme.inputStroke(dark))
-            }
+            setPadding(dp(14), dp(12), dp(14), dp(12) + depth)
+            background = Smooth.raisedBox(
+                fill = Theme.inputBackground(dark),
+                edge = Theme.inputEdge(dark),
+                stroke = Theme.inputStroke(dark),
+                strokeWidth = dp(1),
+                radius = radius,
+                depth = depth
+            )
+            // Soft drop shadow under the raised link box.
+            elevation = dp(6).toFloat()
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2))
 
-        val pasteBtn = Button(this).apply {
-            text = "Paste"
-            styleSecondary(this)
-            setOnClickListener { pasteFromClipboard() }
-        }
         downloadBtn = Button(this).apply {
             text = "Download"
             styleSecondary(this)
             setTextColor(Theme.onDownloadButton())
-            background = Smooth.ripple(Theme.downloadButton(dark), radius, Theme.rippleOnDownload())
+            background = Smooth.ripple(Theme.downloadButton(dark), radius, Theme.rippleOnDownload(), depth)
             setOnClickListener { startDownload() }
         }
-        addRow(listOf(pasteBtn, downloadBtn))
+        addRow(listOf(downloadBtn))
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
             visibility = View.GONE
@@ -374,6 +381,8 @@ class MainActivity : Activity() {
         root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            clipChildren = false
+            clipToPadding = false
             addView(checkBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f))
             addView(themeBtn, LinearLayout.LayoutParams(0, buttonHeight, 1f).apply { leftMargin = gap })
         }, fullWidthRowMargin(top = dp(16)))
@@ -395,11 +404,10 @@ class MainActivity : Activity() {
             setPadding(0, gap, 0, 0)
         }, LinearLayout.LayoutParams(-1, -2))
 
-        Smooth.pressable(pasteBtn)
-        Smooth.pressable(downloadBtn)
-        Smooth.pressable(checkBtn)
-        Smooth.pressable(themeBtn)
-        Smooth.pressable(updateBtn)
+        Smooth.pressable(downloadBtn, depth)
+        Smooth.pressable(checkBtn, depth)
+        Smooth.pressable(themeBtn, depth)
+        Smooth.pressable(updateBtn, depth)
 
         // The ScrollView lets the screen shrink smoothly when the keyboard opens.
         val scroller = ScrollView(this).apply {
@@ -407,6 +415,8 @@ class MainActivity : Activity() {
             overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             setBackgroundColor(Theme.background(dark))
+            clipChildren = false
+            clipToPadding = false
         }
         scroller.addView(
             root,
@@ -465,16 +475,6 @@ class MainActivity : Activity() {
         if (current.isEmpty() || MediaExtractor.findLink(current) != null) {
             input.setText(link)
             input.setSelection(link.length)
-        }
-    }
-
-    private fun pasteFromClipboard() {
-        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val text = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString()
-        if (text.isNullOrBlank()) {
-            setStatus("Clipboard is empty.", error = true)
-        } else {
-            input.setText(MediaExtractor.findLink(text) ?: text)
         }
     }
 
