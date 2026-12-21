@@ -1,6 +1,10 @@
 package com.reelsaver.app
 
 import android.annotation.SuppressLint
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.app.Activity
 import android.view.MotionEvent
 import android.view.View
@@ -55,6 +59,22 @@ object Smooth {
                 .start()
             index++
         }
+    }
+
+    /**
+     * A rounded button background that shows a ripple spreading from the finger.
+     * The ripple is clipped to the same rounded shape, so it never spills over the corners.
+     */
+    fun ripple(fill: Int, radius: Float, rippleColor: Int): RippleDrawable {
+        val content = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(fill)
+        }
+        val mask = GradientDrawable().apply {
+            cornerRadius = radius
+            setColor(Color.BLACK)
+        }
+        return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
     /** Buttons shrink slightly while pressed and spring back when released. */

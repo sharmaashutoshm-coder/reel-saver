@@ -245,10 +245,7 @@ class MainActivity : Activity() {
             button.isAllCaps = false
             button.textSize = 14f
             button.setTextColor(Theme.textPrimary(dark))
-            button.background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(Theme.secondaryButton(dark))
-            }
+            button.background = Smooth.ripple(Theme.secondaryButton(dark), radius, Theme.rippleOnSecondary(dark))
         }
 
         fun fullWidthRowMargin(top: Int = gap) = LinearLayout.LayoutParams(-1, -2).apply {
@@ -330,10 +327,7 @@ class MainActivity : Activity() {
             text = "Download"
             styleSecondary(this)
             setTextColor(Theme.onDownloadButton())
-            background = GradientDrawable().apply {
-                cornerRadius = radius
-                setColor(Theme.downloadButton(dark))
-            }
+            background = Smooth.ripple(Theme.downloadButton(dark), radius, Theme.rippleOnDownload())
             setOnClickListener { startDownload() }
         }
         addRow(listOf(pasteBtn, downloadBtn))

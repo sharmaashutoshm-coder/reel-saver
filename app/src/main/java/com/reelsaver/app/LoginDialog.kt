@@ -89,10 +89,7 @@ class LoginDialog(
             minimumWidth = 0
             setPadding(dp(8), 0, dp(8), 0)
             setTextColor(Theme.textPrimary(dark))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(10).toFloat()
-                setColor(Theme.secondaryButton(dark))
-            }
+            background = Smooth.ripple(Theme.secondaryButton(dark), dp(10).toFloat(), Theme.rippleOnSecondary(dark))
             setOnClickListener { onClick() }
         }
 

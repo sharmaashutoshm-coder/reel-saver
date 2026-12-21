@@ -64,6 +64,10 @@ object Theme {
     fun onDownloadButton() = Color.parseColor("#1A1208")
     fun secondaryButton(dark: Boolean) = if (dark) Color.parseColor("#24475E") else ICE
 
+    // Ripples: Tangerine wash on Ice buttons (light), Ice wash on dark buttons, white wash on Tangerine.
+    fun rippleOnSecondary(dark: Boolean) = if (dark) Color.parseColor("#669BD8FC") else Color.parseColor("#66FA6916")
+    fun rippleOnDownload() = Color.parseColor("#80FFFFFF")
+
     /** Paints the status bar and the navigation bar to match the mode. Call this after setContentView. */
     fun applyBars(activity: Activity, dark: Boolean) {
         try {
