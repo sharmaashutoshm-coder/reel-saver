@@ -30,7 +30,7 @@ import org.json.JSONTokener
 class LoginDialog(
     context: Context,
     private val link: String,
-    private val onFound: (videoUrl: String, code: String) -> Unit,
+    private val onFound: (videoUrl: String, code: String, audioUrl: String?) -> Unit,
     private val onCancel: () -> Unit
 ) : Dialog(context, android.R.style.Theme_Translucent_NoTitleBar) {
 
@@ -44,6 +44,10 @@ class LoginDialog(
     private var reloads = 0
 
     @Volatile private var sniffed: String? = null
+
+    // Instagram plays a reel as two separate files: a video-only stream and an audio-only stream.
+    private val igVideo = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val igAudio = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private val dark = Theme.isDark(context)
     private val instagram = MediaExtractor.isInstagram(link)
@@ -197,6 +201,8 @@ class LoginDialog(
         attempts = 0
         reloads = 0
         sniffed = null
+        igVideo.clear()
+        igAudio.clear()
         say("Trying again…")
         webView?.loadUrl(target)
     }
@@ -214,11 +220,20 @@ class LoginDialog(
                 val obj = JSONObject(inner)
                 val src = obj.optString("s")
                 val html = obj.optString("h")
+                var audioFor: String? = null
+                val fromNet: String? = if (instagram) {
+                    // Wait a little longer for the audio stream so the saved reel has sound.
+                    val v = bestOf(igVideo)
+                    if (v != null && attempts >= 4 && (igAudio.isNotEmpty() || attempts >= 9)) {
+                        audioFor = bestOf(igAudio)
+                        v
+                    } else null
+                } else if (attempts >= 4) sniffed else null
                 val found = findInHtml(html)
                     ?: (if (src.startsWith("http")) src else null)
-                    ?: (if (attempts >= 4) sniffed else null)
+                    ?: fromNet
                 if (found != null) {
-                    finish(found)
+                    finish(found, if (found == fromNet) audioFor else null)
                     return@evaluateJavascript
                 }
                 // Instagram's embed page says "Watch this reel in the app" and hides the video.
@@ -288,7 +303,15 @@ class LoginDialog(
             instagram -> {
                 if (!(host.contains("cdninstagram.com") || host.contains("fbcdn.net"))) return
                 if (!url.contains(".mp4")) return
-                stripParams(uri, listOf("bytestart", "byteend"))
+                val clean = stripParams(uri, listOf("bytestart", "byteend"))
+                val tag = streamTag(uri)
+                when {
+                    tag.contains("audio") -> if (!igAudio.contains(clean)) igAudio.add(clean)
+                    // VP9 / AV1 video can't be copied into an MP4 file by Android's muxer.
+                    tag.contains("vp9") || tag.contains("av1") -> {}
+                    else -> if (!igVideo.contains(clean)) igVideo.add(clean)
+                }
+                return
             }
             youtube -> {
                 if (!host.contains("googlevideo.com")) return
@@ -306,6 +329,27 @@ class LoginDialog(
         sniffed = found
     }
 
+    /** Instagram describes each stream in the "efg" parameter (base64 JSON), e.g. "..._audio". */
+    private fun streamTag(uri: Uri): String {
+        val efg = uri.getQueryParameter("efg") ?: return (uri.path ?: "").lowercase()
+        val flags = listOf(
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP,
+            android.util.Base64.DEFAULT
+        )
+        for (f in flags) {
+            try {
+                return String(android.util.Base64.decode(efg, f)).lowercase()
+            } catch (e: Exception) {
+                // try the next decoding
+            }
+        }
+        return ""
+    }
+
+    /** Picks the highest-bitrate candidate (Instagram adds a "bitrate" parameter), else the newest. */
+    private fun bestOf(list: List<String>): String? =
+        list.maxByOrNull { Uri.parse(it).getQueryParameter("bitrate")?.toLongOrNull() ?: 0L }
+
     private fun stripParams(uri: Uri, drop: List<String>): String {
         val b = uri.buildUpon().clearQuery()
         for (name in uri.queryParameterNames) {
@@ -315,13 +359,13 @@ class LoginDialog(
         return b.build().toString()
     }
 
-    private fun finish(videoUrl: String) {
+    private fun finish(videoUrl: String, audioUrl: String? = null) {
         if (done || cancelled) return
         done = true
         handler.removeCallbacksAndMessages(null)
         CookieManager.getInstance().flush()
         dismiss()
-        onFound(videoUrl, code)
+        onFound(videoUrl, code, audioUrl)
     }
 
     private fun cancelLogin() {

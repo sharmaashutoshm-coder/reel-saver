@@ -3,7 +3,12 @@ package com.reelsaver.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaCodec
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.media.MediaMuxer
 import android.media.MediaScannerConnection
+import android.media.MediaExtractor as AndroidExtractor
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -12,6 +17,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
 
 object Downloads {
 
@@ -232,6 +238,123 @@ object Downloads {
             conn.disconnect()
         }
         return target
+    }
+
+    /** A finished save. [note] is shown to the user when something is worth knowing. */
+    class Saved(val file: File, val note: String?)
+
+    /** What was found when the saved file was opened. */
+    class VideoInfo(val durationMs: Long, val hasAudio: Boolean)
+
+    /**
+     * Instagram sends a reel as two files: video without sound, and sound without video.
+     * Downloads both and joins them into one MP4. If the audio can't be fetched or merged,
+     * the video-only file is saved instead and [Saved.note] says so.
+     */
+    fun downloadAndMux(
+        videoUrl: String,
+        audioUrl: String,
+        folder: File,
+        fileName: String,
+        onProgress: (Long, Long) -> Unit
+    ): Saved {
+        val target = File(folder, fileName)
+        val videoTmp = download(videoUrl, folder, ".$fileName.v.tmp", onProgress)
+        var audioTmp: File? = null
+        try {
+            audioTmp = download(audioUrl, folder, ".$fileName.a.tmp", onProgress)
+            mux(videoTmp, audioTmp, target)
+            return Saved(target, null)
+        } catch (e: Exception) {
+            target.delete()
+            if (!videoTmp.renameTo(target)) videoTmp.copyTo(target, overwrite = true)
+            return Saved(target, "Saved without sound: the audio part couldn't be merged.")
+        } finally {
+            videoTmp.delete()
+            audioTmp?.delete()
+        }
+    }
+
+    /** Copies the video track of [video] and the audio track of [audio] into one MP4 file. */
+    private fun mux(video: File, audio: File, out: File) {
+        val videoEx = AndroidExtractor()
+        val audioEx = AndroidExtractor()
+        var muxer: MediaMuxer? = null
+        var started = false
+        try {
+            videoEx.setDataSource(video.absolutePath)
+            audioEx.setDataSource(audio.absolutePath)
+            val vTrack = trackIndex(videoEx, "video/")
+            val aTrack = trackIndex(audioEx, "audio/")
+            if (vTrack < 0 || aTrack < 0) throw IOException("a stream has no usable track")
+
+            muxer = MediaMuxer(out.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            videoEx.selectTrack(vTrack)
+            audioEx.selectTrack(aTrack)
+            val vOut = muxer.addTrack(videoEx.getTrackFormat(vTrack))
+            val aOut = muxer.addTrack(audioEx.getTrackFormat(aTrack))
+            muxer.start()
+            started = true
+            copySamples(videoEx, muxer, vOut)
+            copySamples(audioEx, muxer, aOut)
+        } finally {
+            try { if (started) muxer?.stop() } catch (e: Exception) { /* nothing was written */ }
+            try { muxer?.release() } catch (e: Exception) { }
+            videoEx.release()
+            audioEx.release()
+        }
+    }
+
+    private fun trackIndex(ex: AndroidExtractor, mimePrefix: String): Int {
+        for (i in 0 until ex.trackCount) {
+            val mime = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: continue
+            if (mime.startsWith(mimePrefix)) return i
+        }
+        return -1
+    }
+
+    private fun copySamples(ex: AndroidExtractor, muxer: MediaMuxer, track: Int) {
+        val buffer = ByteBuffer.allocate(4 * 1024 * 1024)
+        val info = MediaCodec.BufferInfo()
+        while (true) {
+            buffer.clear()
+            val size = ex.readSampleData(buffer, 0)
+            if (size < 0) break
+            val flags = if (ex.sampleFlags and AndroidExtractor.SAMPLE_FLAG_SYNC != 0)
+                MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+            info.set(0, size, ex.sampleTime, flags)
+            muxer.writeSampleData(track, buffer, info)
+            ex.advance()
+        }
+    }
+
+    /**
+     * Opens the saved file and checks it really is a video with a picture.
+     * A file that isn't is deleted and an error is thrown, so the app never says "Saved"
+     * for something that won't show up in the Gallery.
+     */
+    fun verifyVideo(file: File): VideoInfo {
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            val hasVideo = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_VIDEO) == "yes"
+            val hasAudio = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+            val duration = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            if (!hasVideo) {
+                file.delete()
+                throw IOException(
+                    "The file that was downloaded has no picture (audio only), so it was not saved. Tap Download to try again."
+                )
+            }
+            return VideoInfo(duration, hasAudio)
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            file.delete()
+            throw IOException("The downloaded file isn't a playable video, so it was removed. Tap Download to try again.")
+        } finally {
+            try { retriever.release() } catch (e: Exception) { }
+        }
     }
 
     /** Asks the gallery and Files app to show the saved video right away. */

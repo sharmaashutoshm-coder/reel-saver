@@ -505,10 +505,10 @@ class MainActivity : Activity() {
         val dialog = LoginDialog(
             this,
             link,
-            onFound = { videoUrl, code ->
+            onFound = { videoUrl, code, audioUrl ->
                 loginDialog = null
                 setStatus("Video found. Starting download…")
-                saveVideo(videoUrl, code)
+                saveVideo(videoUrl, code, audioUrl)
             },
             onCancel = {
                 loginDialog = null
@@ -521,23 +521,37 @@ class MainActivity : Activity() {
     }
 
     /** Searches the phone for the user's Reels folder, then downloads the video into it. */
-    private fun saveVideo(videoUrl: String, code: String) {
+    private fun saveVideo(videoUrl: String, code: String, audioUrl: String? = null) {
         val ui = Handler(Looper.getMainLooper())
         setBusy(true)
         setStatus("Looking for your Reels folder…")
         thread {
             try {
                 val destination = Downloads.findReelsFolder(this) ?: Downloads.defaultDestination()
-                val saved = Downloads.download(videoUrl, destination.folder, Downloads.fileNameFor(code)) { got, total ->
+                val fileName = Downloads.fileNameFor(code)
+                val progress: (Long, Long) -> Unit = { got, total ->
                     ui.post {
                         setStatus(if (total > 0) "Downloading… ${got * 100 / total}%" else "Downloading… ${got / 1024} KB")
                     }
                 }
-                Downloads.scan(this, saved)
+                val result = if (audioUrl != null) {
+                    Downloads.downloadAndMux(videoUrl, audioUrl, destination.folder, fileName, progress)
+                } else {
+                    Downloads.Saved(Downloads.download(videoUrl, destination.folder, fileName, progress), null)
+                }
+                // Open the file to make sure it is a real video before saying it was saved.
+                val info = Downloads.verifyVideo(result.file)
+                Downloads.scan(this, result.file)
                 ui.post {
                     setBusy(false)
-                    val where = saved.parentFile?.absolutePath ?: destination.label
-                    setStatus("Saved to $where (${saved.length() / 1024} KB). Open your Gallery or Files app to watch it.")
+                    val secs = info.durationMs / 1000
+                    val length = "%d:%02d".format(secs / 60, secs % 60)
+                    val where = result.file.parentFile?.absolutePath ?: destination.label
+                    val noSound = result.note ?: if (!info.hasAudio) "This copy has no sound." else null
+                    setStatus(
+                        "Saved ${result.file.name}\n$where · $length · ${result.file.length() / 1024} KB" +
+                            (noSound?.let { "\n$it" } ?: "")
+                    )
                 }
             } catch (e: Exception) {
                 ui.post {
