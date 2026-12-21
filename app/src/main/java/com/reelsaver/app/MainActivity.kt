@@ -417,7 +417,7 @@ class MainActivity : Activity() {
         // link box and the Download button stay just above the keyboard. When it grows again,
         // slide back to the centered position.
         var lastViewportHeight = 0
-        scroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _, _ ->
+        scroller.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val height = scroller.height
             if (height == lastViewportHeight) return@addOnLayoutChangeListener
             val shrank = height < lastViewportHeight
