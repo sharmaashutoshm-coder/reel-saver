@@ -142,11 +142,15 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
   --btn-bg: var(--download);
   --btn-bottom: var(--download-bottom);
   --btn-edge: var(--download-edge);
-  width: 100%;
-  margin-top: 12px;
+  flex: none;
+  height: auto;
+  align-self: stretch;
+  padding: 0 16px 2px;
   color: var(--on-download);
-  font-size: 15px;
+  font-size: 13px;
 }
+.link-row { display: flex; align-items: stretch; gap: 8px; }
+.link-row .link-box { flex: 1; width: auto; }
 .btn-update {
   --btn-top: var(--update-top);
   --btn-bg: var(--input-bg);
@@ -222,8 +226,10 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
   </div>
   <h1>Icebox</h1>
   <p class="subtitle">Paste a public Instagram, YouTube or X link, or share a video link to this app.</p>
+  <div class="link-row">
   <input id="input" class="link-box" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste an Instagram, YouTube or X link" aria-label="Video link">
   <button id="downloadBtn" class="btn btn-download" type="button">Download</button>
+  </div>
   <div id="progressWrap" class="progress-wrap hidden"><div class="spinner" aria-hidden="true"></div></div>
   <p id="status" class="status" role="status" aria-live="polite"></p>
   <a id="manualLink" class="btn manual-link hidden" target="_blank" rel="noopener noreferrer">Open video in a new tab to save it</a>

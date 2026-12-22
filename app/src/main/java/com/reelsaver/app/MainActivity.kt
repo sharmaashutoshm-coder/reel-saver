@@ -43,6 +43,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var progress: ProgressBar
     private lateinit var downloadBtn: Button
+    private lateinit var linkRow: LinearLayout
 
     private var pendingLink: String? = null
     private var activeLink: String? = null
@@ -343,8 +344,6 @@ class MainActivity : Activity() {
             // Soft drop shadow under the raised link box.
             elevation = dp(6).toFloat()
         }
-        root.addView(input, LinearLayout.LayoutParams(-1, -2))
-
         downloadBtn = Button(this).apply {
             text = "Download"
             styleSecondary(this)
@@ -352,7 +351,23 @@ class MainActivity : Activity() {
             background = Smooth.ripple(Theme.downloadButton(dark), radius, Theme.rippleOnDownload(), depth)
             setOnClickListener { startDownload() }
         }
-        addRow(listOf(downloadBtn))
+        // The Download button sits right next to the link box, small, as tall as the box.
+        downloadBtn.apply {
+            minWidth = 0
+            minHeight = 0
+            minimumWidth = 0
+            minimumHeight = 0
+            textSize = 13f
+            setPadding(dp(14), 0, dp(14), depth)
+        }
+        linkRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            clipChildren = false
+            clipToPadding = false
+            addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(downloadBtn, LinearLayout.LayoutParams(-2, -1).apply { leftMargin = dp(8) })
+        }
+        root.addView(linkRow, LinearLayout.LayoutParams(-1, -2))
 
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleSmall).apply {
             visibility = View.GONE
@@ -439,7 +454,7 @@ class MainActivity : Activity() {
             if (shrank) {
                 scroller.post {
                     val margin = dp(12)
-                    val target = (downloadBtn.bottom + margin - scroller.height).coerceAtLeast(0)
+                    val target = (linkRow.bottom + margin - scroller.height).coerceAtLeast(0)
                     scroller.smoothScrollTo(0, target)
                 }
             } else if (scroller.scrollY != 0) {
