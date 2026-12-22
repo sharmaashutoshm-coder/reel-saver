@@ -18,6 +18,8 @@
   --error: #B93C00;
   --accent: #FA6916;
   --input-bg: #FFFFFF;
+  --input-top: #FFFFFF;
+  --input-bottom: #E8F2F8;
   --input-stroke: #9BD8FC;
   --input-edge: #B9D7EA;
   --secondary: #9BD8FC;
@@ -44,6 +46,8 @@
   --error: #FF9A5C;
   --accent: #FA6916;
   --input-bg: #112A3A;
+  --input-top: #1B4058;
+  --input-bottom: #0C2030;
   --input-stroke: #2F5873;
   --input-edge: #0A1E2B;
   --secondary: #24475E;
@@ -87,21 +91,21 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
 .link-box {
   width: 100%;
   height: 48px;
-  padding: 0 14px 4px;
+  padding: 0 20px 2px;
   font: inherit;
   font-size: 16px;
   color: var(--text-primary);
-  background: var(--input-bg);
+  background: linear-gradient(180deg, var(--input-top) 0%, var(--input-bg) 52%, var(--input-bottom) 100%);
   border: 0;
   outline: none;
-  border-radius: var(--radius);
-  box-shadow: 0 4px 0 var(--input-edge), 0 8px 16px var(--shadow), inset 0 0 0 1px var(--input-stroke);
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--input-stroke), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 3px rgba(0, 0, 0, .10), 0 3px 0 var(--input-edge), 0 6px 10px rgba(0, 0, 0, .14), 0 14px 24px var(--shadow);
   transition: box-shadow 220ms cubic-bezier(.2, 0, 0, 1), background-color 240ms ease;
   appearance: none;
   -webkit-appearance: none;
 }
 .link-box::placeholder { color: var(--text-hint); opacity: .9; }
-.link-box:focus { box-shadow: 0 4px 0 var(--input-edge), 0 10px 20px var(--shadow), inset 0 0 0 2px var(--accent); }
+.link-box:focus { box-shadow: inset 0 0 0 2px var(--accent), inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 3px rgba(0, 0, 0, .10), 0 3px 0 var(--input-edge), 0 6px 10px rgba(0, 0, 0, .14), 0 14px 24px var(--shadow); }
 .btn {
   --btn-top: var(--secondary-top);
   --btn-bg: var(--secondary);
@@ -186,12 +190,13 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
 .update-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   margin-bottom: 12px;
-  padding: 8px 8px 8px 12px;
-  border-radius: var(--radius);
-  background: var(--update-bg);
+  padding: 8px 8px 8px 20px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--update-top) 0%, var(--update-bg) 52%, var(--update-bottom) 100%);
   color: var(--update-text);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -2px 3px rgba(0, 0, 0, .08), 0 3px 0 var(--input-edge), 0 6px 10px rgba(0, 0, 0, .12), 0 12px 20px var(--shadow);
   animation: barIn 280ms cubic-bezier(.2, 0, 0, 1) backwards;
 }
 #updateText { flex: 1; font-size: 14px; }
@@ -245,7 +250,7 @@ h1 { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.15; }
   "use strict";
 
   var WEB_BUILD = 36;
-  var SITE_ID = "web-3d-2";
+  var SITE_ID = "web-3d-3";
   var REPO = "sharmaashutoshm-coder/reel-saver";
   var BRANCH = "main";
   var THEME_KEY = "reel_saver_theme";
